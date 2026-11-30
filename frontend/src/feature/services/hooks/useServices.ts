@@ -7,6 +7,7 @@ import {
   getServices,
   createService,
   updateService,
+  duplicateService
 } from "../service";
 
 import type {
@@ -107,6 +108,28 @@ export const useServices = () => {
     }
   };
 
+  const duplicateExistingService = async (
+    serviceId: number,
+    date?: string,
+  ) => {
+    if (!canManageServices) return false;
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      await duplicateService(serviceId, date);
+      await fetchServices();
+      return true;
+    } catch (error) {
+      console.error("Erro ao duplicar culto:", error);
+      setError("Não foi possível duplicar o culto.");
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const changeServiceStatus = async (
     serviceId: number,
     isActive: boolean,
@@ -153,6 +176,7 @@ export const useServices = () => {
     addService,
     editService,
     changeServiceStatus,
+    duplicateExistingService,
     updateFilters,
     refreshServices: fetchServices,
   };

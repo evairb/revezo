@@ -70,3 +70,15 @@ export const deleteService = async (
 
   return response.data;
 };
+
+export const duplicateService = async (
+  serviceId: number,
+  date?: string,
+) => {
+  const response = await api.post<Service>(
+    `/services/${serviceId}/duplicate/`,
+    date ? { date } : {},
+  );
+
+  return response.data;
+};

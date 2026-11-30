@@ -8,10 +8,13 @@ import {
   Pencil,
   Power,
   Loader2,
+  Copy,
 } from "lucide-react";
 
 import { useServices } from "../hooks/useServices";
-import { WEEKDAYS } from "../types";
+import { ServiceFormModal } from "../components/ServiceFormModal";
+import { WEEKDAYS, type Service } from "../types";
+import { DuplicateServiceModal } from "../components/DuplicateServiceModal";
 
 const formatTime = (time: string) => time.slice(0, 5);
 
@@ -29,13 +32,75 @@ export const ServicesPage = () => {
     isSaving,
     error,
     canManageServices,
+    addService,
+    editService,
     changeServiceStatus,
     updateFilters,
+    duplicateExistingService,
   } = useServices();
 
-  const [selectedService, setSelectedService] = useState<number | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [statusLoading, setStatusLoading] = useState<number | null>(null);
+  const [serviceToDuplicate, setServiceToDuplicate] =
+    useState<Service | null>(null);
 
-  const getSchedule = (service: (typeof services)[number]) => {
+  const openCreateModal = () => {
+    setSelectedService(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (service: Service) => {
+    setSelectedService(service);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    if (isSaving) return;
+
+    setModalOpen(false);
+    setSelectedService(null);
+  };
+
+  const handleSubmit = async (
+    data: Parameters<typeof addService>[0],
+  ) => {
+    if (selectedService) {
+      return editService(selectedService.id, data);
+    }
+
+    return addService(data);
+  };
+
+  const handleDuplicate = async (date?: string) => {
+    if (!serviceToDuplicate) return false;
+
+    return duplicateExistingService(
+      serviceToDuplicate.id,
+      date,
+    );
+  };
+
+  const handleStatusChange = async (service: Service) => {
+    const confirmed = window.confirm(
+      service.is_active
+        ? `Deseja realmente desativar o culto "${service.name}"?`
+        : `Deseja reativar o culto "${service.name}"?`,
+    );
+
+    if (!confirmed) return;
+
+    setStatusLoading(service.id);
+
+    await changeServiceStatus(
+      service.id,
+      !service.is_active,
+    );
+
+    setStatusLoading(null);
+  };
+
+  const getSchedule = (service: Service) => {
     if (service.service_type === "fixed") {
       return WEEKDAYS.find(
         (day) => day.value === service.day_of_week,
@@ -52,6 +117,7 @@ export const ServicesPage = () => {
           <h1 className="text-2xl font-bold text-foreground">
             Cultos
           </h1>
+
           <p className="mt-1 text-sm text-muted">
             Gerencie os cultos da igreja e suas programações.
           </p>
@@ -60,9 +126,8 @@ export const ServicesPage = () => {
         {canManageServices && (
           <button
             type="button"
-            disabled
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white opacity-60"
-            title="Cadastro será habilitado na próxima etapa"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white transition hover:opacity-90"
           >
             <Plus size={18} />
             Novo culto
@@ -72,11 +137,12 @@ export const ServicesPage = () => {
 
       <div className="rounded-2xl border border-border bg-surface p-4">
         <div className="grid gap-3 md:grid-cols-3">
-          <div className="relative md:col-span-1">
+          <div className="relative">
             <Search
               size={18}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-muted"
             />
+
             <input
               type="text"
               value={filters.search ?? ""}
@@ -137,8 +203,10 @@ export const ServicesPage = () => {
           <h2 className="font-semibold text-foreground">
             Lista de cultos
           </h2>
+
           <span className="text-sm text-muted">
-            {services.length} {services.length === 1 ? "culto" : "cultos"}
+            {services.length}{" "}
+            {services.length === 1 ? "culto" : "cultos"}
           </span>
         </div>
 
@@ -150,9 +218,11 @@ export const ServicesPage = () => {
         ) : services.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <CalendarDays size={36} className="mb-3 text-muted" />
+
             <h3 className="font-semibold text-foreground">
               Nenhum culto encontrado
             </h3>
+
             <p className="mt-1 text-sm text-muted">
               Não existem cultos para os filtros selecionados.
             </p>
@@ -206,32 +276,40 @@ export const ServicesPage = () => {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled
-                      title="Edição será habilitada na próxima etapa"
-                      className="rounded-lg border border-border p-2 text-muted opacity-50"
+                      onClick={() => openEditModal(service)}
+                      className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground"
+                      title="Editar culto"
                     >
                       <Pencil size={18} />
                     </button>
 
                     <button
                       type="button"
-                      disabled={isSaving || selectedService === service.id}
-                      onClick={async () => {
-                        setSelectedService(service.id);
+                      onClick={() => setServiceToDuplicate(service)}
+                      className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground"
+                      title="Duplicar culto"
+                    >
+                      <Copy size={18} />
+                    </button>
 
-                        await changeServiceStatus(
-                          service.id,
-                          !service.is_active,
-                        );
-
-                        setSelectedService(null);
-                      }}
+                    <button
+                      type="button"
+                      disabled={
+                        isSaving || statusLoading === service.id
+                      }
+                      onClick={() => handleStatusChange(service)}
                       title={
-                        service.is_active ? "Desativar culto" : "Reativar culto"
+                        service.is_active
+                          ? "Desativar culto"
+                          : "Reativar culto"
                       }
                       className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground disabled:opacity-50"
                     >
-                      <Power size={18} />
+                      {statusLoading === service.id ? (
+                        <Loader2 size={18} className="animate-spin" />
+                      ) : (
+                        <Power size={18} />
+                      )}
                     </button>
                   </div>
                 )}
@@ -240,6 +318,24 @@ export const ServicesPage = () => {
           </div>
         )}
       </div>
+
+      {modalOpen && (
+        <ServiceFormModal
+          service={selectedService}
+          isSaving={isSaving}
+          onClose={closeModal}
+          onSubmit={handleSubmit}
+        />
+      )}
+
+      {serviceToDuplicate && (
+        <DuplicateServiceModal
+          service={serviceToDuplicate}
+          isSaving={isSaving}
+          onClose={() => setServiceToDuplicate(null)}
+          onSubmit={handleDuplicate}
+        />
+      )}
     </div>
   );
 };

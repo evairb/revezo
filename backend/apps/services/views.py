@@ -1,8 +1,10 @@
 
 from django.db.models import Q
 
-from rest_framework import filters, viewsets
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework import filters, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
 
 from apps.churches.models import ChurchMembership
 from apps.services.models import Service
@@ -31,49 +33,53 @@ class ServiceViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-
         queryset = Service.objects.select_related("church")
 
-        if user.is_superuser:
-            return queryset
+        if not user.is_superuser:
+            memberships = ChurchMembership.objects.filter(
+                user=user,
+                is_active=True,
+                church__is_active=True,
+            )
 
-        memberships = ChurchMembership.objects.filter(
-            user=user,
-            is_active=True,
-            church__is_active=True,
-        )
+            member_church_ids = memberships.values_list(
+                "church_id",
+                flat=True,
+            )
 
-        member_church_ids = memberships.values_list(
-            "church_id",
-            flat=True,
-        )
+            admin_church_ids = memberships.filter(
+                role=ChurchMembership.Role.ADMIN,
+            ).values_list(
+                "church_id",
+                flat=True,
+            )
 
-        admin_church_ids = memberships.filter(
-            role=ChurchMembership.Role.ADMIN,
-        ).values_list(
-            "church_id",
-            flat=True,
-        )
+            queryset = queryset.filter(
+                church_id__in=member_church_ids,
+            ).filter(
+                Q(is_active=True)
+                | Q(church_id__in=admin_church_ids)
+            )
 
-        queryset = queryset.filter(
-            church_id__in=member_church_ids,
-        ).filter(
-            Q(is_active=True)
-            | Q(church_id__in=admin_church_ids)
-        )
+        church_id = self.request.query_params.get("church")
+
+        if church_id:
+            queryset = queryset.filter(church_id=church_id)
 
         service_type = self.request.query_params.get("service_type")
 
         if service_type:
             queryset = queryset.filter(service_type=service_type)
 
-        status = self.request.query_params.get("status")
+        service_status = self.request.query_params.get("status")
 
-        if status == "active":
+        if service_status == "active":
             queryset = queryset.filter(is_active=True)
-        elif status == "inactive":
+        elif service_status == "inactive":
             queryset = queryset.filter(is_active=False)
-        elif status not in (None, "", "all"):
+        elif service_status not in (None, "", "all"):
+            from rest_framework.exceptions import ValidationError
+
             raise ValidationError({
                 "status": "Utilize active, inactive ou all."
             })
@@ -116,3 +122,36 @@ class ServiceViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="duplicate",
+    )
+    def duplicate(self, request, pk=None):
+        original = self.get_object()
+
+        payload = {
+            "church": original.church_id,
+            "name": original.name,
+            "description": original.description,
+            "service_type": original.service_type,
+            "day_of_week": original.day_of_week,
+            "date": (
+                request.data.get("date")
+                if original.service_type == Service.ServiceType.SPECIAL
+                else None
+            ),
+            "time": original.time,
+            "is_active": True,
+        }
+
+        serializer = self.get_serializer(data=payload)
+        serializer.is_valid(raise_exception=True)
+
+        self._save_service(serializer)
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED,
+        )
