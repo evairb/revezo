@@ -1,3 +1,4 @@
+
 from django.db import models
 from django.db.models import Q
 
@@ -26,6 +27,12 @@ class Service(models.Model):
     name = models.CharField(
         max_length=150,
         verbose_name="Nome do culto",
+    )
+
+    description = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Descrição",
     )
 
     service_type = models.CharField(

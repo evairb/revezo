@@ -1,122 +1,160 @@
-import { useEffect, useState } from "react";
-import { CalendarDays, Clock, Plus, RefreshCw } from "lucide-react";
 
-import { getServices, deactivateService } from "../service";
-import type { Service } from "../types";
+import { useState } from "react";
+import {
+  Plus,
+  Search,
+  CalendarDays,
+  Clock,
+  Pencil,
+  Power,
+  Loader2,
+} from "lucide-react";
 
-const weekdays = [
-  "Segunda-feira",
-  "Terça-feira",
-  "Quarta-feira",
-  "Quinta-feira",
-  "Sexta-feira",
-  "Sábado",
-  "Domingo",
-]
+import { useServices } from "../hooks/useServices";
+import { WEEKDAYS } from "../types";
+
+const formatTime = (time: string) => time.slice(0, 5);
+
+const formatDate = (date: string | null) => {
+  if (!date) return "-";
+
+  return new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR");
+};
 
 export const ServicesPage = () => {
-  const [services, setServices] = useState<Service[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const {
+    services,
+    filters,
+    isLoading,
+    isSaving,
+    error,
+    canManageServices,
+    changeServiceStatus,
+    updateFilters,
+  } = useServices();
 
-  const loadServices = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  const [selectedService, setSelectedService] = useState<number | null>(null);
 
-      const response = await getServices();
-      setServices(response.results);
-    } catch {
-      setError("Não foi possível carregar os cultos.")
-    } finally {
-      setLoading(false);
+  const getSchedule = (service: (typeof services)[number]) => {
+    if (service.service_type === "fixed") {
+      return WEEKDAYS.find(
+        (day) => day.value === service.day_of_week,
+      )?.label ?? "-";
     }
-  };
 
-  useEffect(() => {
-    void loadServices();
-  }, []);
-
-  const handleDeactivate = async (service: Service) => {
-    const confirmed = window.confirm(
-      `Deseja realmente desativar o culto "${service.name}"?`,
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await deactivateService(service.id);
-
-      setServices((current) =>
-        current.map((item) =>
-          item.id === service.id
-            ? { ...item, is_active: false }
-            : item,
-        ),
-      );
-    } catch {
-      setError("Não foi possível desativar o culto.");
-    }
+    return formatDate(service.date);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold">Cultos</h1>
-          <p className="mt-2 text-muted">
-            Consulte e gerencie os cultos da igreja.
+          <h1 className="text-2xl font-bold text-foreground">
+            Cultos
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Gerencie os cultos da igreja e suas programações.
           </p>
         </div>
 
-        <button
-          type="button"
-          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-white hover:opacity-90"
-          onClick={() => {
-            // A abertura do formulário será implementada na próxima etapa.
-          }}
-        >
-          <Plus size={18} />
-          Novo culto
-        </button>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card">
-        <div className="flex items-center justify-between border-b border-border p-4">
-          <h2 className="font-semibold">Todos os cultos</h2>
-
+        {canManageServices && (
           <button
             type="button"
-            onClick={() => void loadServices()}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/10 disabled:opacity-50"
+            disabled
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white opacity-60"
+            title="Cadastro será habilitado na próxima etapa"
           >
-            <RefreshCw size={16} />
-            Atualizar
+            <Plus size={18} />
+            Novo culto
           </button>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="relative md:col-span-1">
+            <Search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              type="text"
+              value={filters.search ?? ""}
+              onChange={(event) =>
+                updateFilters({ search: event.target.value })
+              }
+              placeholder="Buscar culto..."
+              className="w-full rounded-xl border border-border bg-background py-3 pl-10 pr-3 text-sm text-foreground outline-none focus:border-primary"
+            />
+          </div>
+
+          <select
+            value={filters.service_type ?? "all"}
+            onChange={(event) =>
+              updateFilters({
+                service_type: event.target.value as
+                  | "fixed"
+                  | "special"
+                  | "all",
+              })
+            }
+            className="rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
+          >
+            <option value="all">Todos os tipos</option>
+            <option value="fixed">Fixos</option>
+            <option value="special">Especiais</option>
+          </select>
+
+          {canManageServices && (
+            <select
+              value={filters.status ?? "active"}
+              onChange={(event) =>
+                updateFilters({
+                  status: event.target.value as
+                    | "active"
+                    | "inactive"
+                    | "all",
+                })
+              }
+              className="rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
+            >
+              <option value="active">Ativos</option>
+              <option value="inactive">Inativos</option>
+              <option value="all">Todos</option>
+            </select>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <h2 className="font-semibold text-foreground">
+            Lista de cultos
+          </h2>
+          <span className="text-sm text-muted">
+            {services.length} {services.length === 1 ? "culto" : "cultos"}
+          </span>
         </div>
 
-        {loading ? (
-          <div className="p-10 text-center text-muted">
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 p-12 text-muted">
+            <Loader2 size={20} className="animate-spin" />
             Carregando cultos...
           </div>
-        ) : error ? (
-          <div className="space-y-4 p-10 text-center">
-            <p className="text-red-500">{error}</p>
-            <button
-              type="button"
-              onClick={() => void loadServices()}
-              className="rounded-lg border border-border px-4 py-2"
-            >
-              Tentar novamente
-            </button>
-          </div>
         ) : services.length === 0 ? (
-          <div className="p-10 text-center">
-            <CalendarDays className="mx-auto mb-3 text-muted" size={32} />
-            <h3 className="font-semibold">Nenhum culto cadastrado</h3>
-            <p className="mt-2 text-sm text-muted">
-              Quando houver cultos cadastrados, eles aparecerão aqui.
+          <div className="flex flex-col items-center justify-center p-12 text-center">
+            <CalendarDays size={36} className="mb-3 text-muted" />
+            <h3 className="font-semibold text-foreground">
+              Nenhum culto encontrado
+            </h3>
+            <p className="mt-1 text-sm text-muted">
+              Não existem cultos para os filtros selecionados.
             </p>
           </div>
         ) : (
@@ -124,52 +162,78 @@ export const ServicesPage = () => {
             {services.map((service) => (
               <div
                 key={service.id}
-                className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-semibold">{service.name}</h3>
+                    <h3 className="font-semibold text-foreground">
+                      {service.name}
+                    </h3>
 
                     <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                      {service.service_type === "fixed" ? "Fixo" : "Especial"}
+                      {service.service_type === "fixed"
+                        ? "Fixo"
+                        : "Especial"}
                     </span>
 
                     {!service.is_active && (
-                      <span className="rounded-full bg-muted/20 px-2.5 py-1 text-xs text-muted">
+                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
                         Inativo
                       </span>
                     )}
                   </div>
 
-                  <p className="mt-1 text-sm text-muted">
-                    {service.church_name}
-                  </p>
+                  {service.description && (
+                    <p className="text-sm text-muted">
+                      {service.description}
+                    </p>
+                  )}
 
-                  <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted">
-                    <span className="flex items-center gap-2">
+                  <div className="flex flex-wrap gap-4 text-sm text-muted">
+                    <span className="inline-flex items-center gap-2">
                       <CalendarDays size={16} />
-                      {service.service_type === "fixed"
-                        ? weekdays[service.day_of_week ?? 0]
-                        : service.date
-                          ? new Date(`${service.date}T12:00:00`).toLocaleDateString("pt-BR")
-                          : "Data não informada"}
+                      {getSchedule(service)}
                     </span>
 
-                    <span className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-2">
                       <Clock size={16} />
-                      {service.time.slice(0, 5)}
+                      {formatTime(service.time)}
                     </span>
                   </div>
                 </div>
 
-                {service.is_active && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDeactivate(service)}
-                    className="self-start rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/10 sm:self-center"
-                  >
-                    Desativar
-                  </button>
+                {canManageServices && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled
+                      title="Edição será habilitada na próxima etapa"
+                      className="rounded-lg border border-border p-2 text-muted opacity-50"
+                    >
+                      <Pencil size={18} />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isSaving || selectedService === service.id}
+                      onClick={async () => {
+                        setSelectedService(service.id);
+
+                        await changeServiceStatus(
+                          service.id,
+                          !service.is_active,
+                        );
+
+                        setSelectedService(null);
+                      }}
+                      title={
+                        service.is_active ? "Desativar culto" : "Reativar culto"
+                      }
+                      className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground disabled:opacity-50"
+                    >
+                      <Power size={18} />
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -178,4 +242,4 @@ export const ServicesPage = () => {
       </div>
     </div>
   );
-}
+};

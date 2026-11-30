@@ -199,13 +199,17 @@ class ServiceAPITests(APITestCase):
             self.service_1.id,
         )
 
-    def test_ministry_admin_cannot_list_services(self):
+    def test_ministry_admin_can_list_services_as_church_member(self):
         self.authenticate(self.ministry_admin)
 
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["count"], 0)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["id"],
+            self.service_2.id,
+        )
 
     def test_regular_user_cannot_list_services(self):
         self.authenticate(self.regular_user)
