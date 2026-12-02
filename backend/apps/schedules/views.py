@@ -1,3 +1,533 @@
-from django.shortcuts import render
+from rest_framework import generics, permissions
+import calendar
 
-# Create your views here.
+from datetime import date
+
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.db import transaction
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied
+from rest_framework import status
+
+from apps.churches.models import Church
+from apps.services.models import Service
+from apps.ministries.models import MinistryMembership
+from apps.churches.models import ChurchMembership
+
+from .models import ServiceOccurrence, OccurrenceMinistry, OccurrenceFunctionRequirement
+from .serializers import (
+    ServiceOccurrenceSerializer,
+    OccurrenceMinistrySerializer,
+    OccurrenceFunctionRequirementSerializer,
+    OccurrenceFunctionRequirementUpdateSerializer
+)
+
+from .permissions import IsSystemMasterOrOccurrenceMinistryAdmin
+
+
+class ServiceOccurrenceListView(generics.ListAPIView):
+    serializer_class = ServiceOccurrenceSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = ServiceOccurrence.objects.select_related(
+            "service",
+            "church",
+        )
+
+        if user.is_superuser:
+            return queryset
+
+        return queryset.filter(
+            church__memberships__user=user,
+            church__memberships__is_active=True,
+            church__is_active=True,
+        ).distinct()
+
+
+class OccurrenceMinistryListCreateView(generics.ListCreateAPIView):
+    serializer_class = OccurrenceMinistrySerializer
+    permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = OccurrenceMinistry.objects.select_related(
+            "occurrence",
+            "occurrence__church",
+            "ministry",
+            "ministry__church",
+        )
+
+        if not user.is_superuser:
+            queryset = queryset.filter(
+                Q(
+                    occurrence__church__memberships__user=user,
+                    occurrence__church__memberships__role=ChurchMembership.Role.ADMIN,
+                    occurrence__church__memberships__is_active=True,
+                    occurrence__church__is_active=True,
+                )
+                | Q(
+                    ministry__memberships__user=user,
+                    ministry__memberships__role=MinistryMembership.Role.ADMIN,
+                    ministry__memberships__is_active=True,
+                    ministry__is_active=True,
+                    ministry__church__is_active=True,
+                )
+            ).distinct()
+
+        occurrence_id = self.request.query_params.get("occurrence")
+
+        if occurrence_id:
+            queryset = queryset.filter(occurrence_id=occurrence_id)
+
+        ministry_id = self.request.query_params.get("ministry")
+
+        if ministry_id:
+            queryset = queryset.filter(ministry_id=ministry_id)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        ministry = serializer.validated_data["ministry"]
+
+        permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+        if not user.is_superuser:
+            authorized = permission.has_scope_permission(user, ministry)
+
+            if not authorized:
+                raise PermissionDenied(
+                    "Você não tem autorização para configurar este ministério."
+                )
+
+        serializer.save()
+
+
+class OccurrenceFunctionRequirementListCreateView(generics.ListCreateAPIView):
+    serializer_class = OccurrenceFunctionRequirementSerializer
+    permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = OccurrenceFunctionRequirement.objects.select_related(
+            "occurrence_ministry",
+            "occurrence_ministry__occurrence",
+            "occurrence_ministry__ministry",
+            "function",
+        )
+
+        if not user.is_superuser:
+            queryset = queryset.filter(
+                Q(
+                    occurrence_ministry__occurrence__church__memberships__user=user,
+                    occurrence_ministry__occurrence__church__memberships__role=ChurchMembership.Role.ADMIN,
+                    occurrence_ministry__occurrence__church__memberships__is_active=True,
+                    occurrence_ministry__occurrence__church__is_active=True,
+                )
+                | Q(
+                    occurrence_ministry__ministry__memberships__user=user,
+                    occurrence_ministry__ministry__memberships__role=MinistryMembership.Role.ADMIN,
+                    occurrence_ministry__ministry__memberships__is_active=True,
+                    occurrence_ministry__ministry__is_active=True,
+                    occurrence_ministry__ministry__church__is_active=True,
+                )
+            ).distinct()
+
+        occurrence_id = self.request.query_params.get("occurrence")
+
+        if occurrence_id:
+            queryset = queryset.filter(occurrence_ministry__occurrence_id=occurrence_id)
+
+        ministry_id = self.request.query_params.get("ministry")
+
+        if ministry_id:
+            queryset = queryset.filter(occurrence_ministry__ministry_id=ministry_id)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        occurrence_ministry = serializer.validated_data["occurrence_ministry"]
+
+        permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+        if not user.is_superuser:
+            authorized = permission.has_scope_permission(
+                user,
+                occurrence_ministry,
+            )
+
+            if not authorized:
+                raise PermissionDenied(
+                    "Você não tem autorização para configurar este ministério."
+                )
+
+        serializer.save()
+
+
+class OccurrenceFunctionRequirementUpdateView(generics.UpdateAPIView):
+    queryset = OccurrenceFunctionRequirement.objects.select_related(
+        "occurrence_ministry",
+        "occurrence_ministry__ministry",
+        "occurrence_ministry__occurrence",
+        "function",
+    )
+    serializer_class = OccurrenceFunctionRequirementUpdateSerializer
+    permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
+
+
+class MonthlyOccurrencePreviewView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+
+        church_id = request.query_params.get("church")
+        year = request.query_params.get("year")
+        month = request.query_params.get("month")
+
+        if not church_id or not year or not month:
+            raise ValidationError({
+                "detail": "Informe church, year e month."
+            })
+
+        try:
+            year = int(year)
+            month = int(month)
+            church_id = int(church_id)
+
+            if year < 1 or year > 9999:
+                raise ValueError()
+
+            if month < 1 or month > 12:
+                raise ValueError()
+
+        except (ValueError, TypeError):
+            raise ValidationError({
+                "detail": "Informe uma igreja, ano e mês válidos."
+            })
+
+        church = get_object_or_404(
+            Church,
+            pk=church_id,
+            is_active=True,
+        )
+
+        if not user.is_superuser:
+            is_church_admin = ChurchMembership.objects.filter(
+                user=user,
+                church=church,
+                role=ChurchMembership.Role.ADMIN,
+                is_active=True,
+                church__is_active=True,
+            ).exists()
+
+            if not is_church_admin:
+                raise PermissionDenied(
+                    "Você não tem permissão para gerar escalas "
+                    "nesta igreja."
+                )
+
+        first_day = date(year, month, 1)
+        last_day_number = calendar.monthrange(year, month)[1]
+        last_day = date(year, month, last_day_number)
+
+        services = Service.objects.filter(
+            church=church,
+            is_active=True,
+        )
+
+        existing_occurrences = ServiceOccurrence.objects.filter(
+            church=church,
+            date__range=(first_day, last_day),
+        )
+
+        existing_keys = set(
+            existing_occurrences.values_list(
+                "service_id",
+                "date",
+            )
+        )
+
+        candidates = []
+
+        fixed_services = services.filter(
+            service_type=Service.ServiceType.FIXED,
+        )
+
+        special_services = services.filter(
+            service_type=Service.ServiceType.SPECIAL,
+            date__range=(first_day, last_day),
+        )
+
+        for service in fixed_services:
+            for day in range(1, last_day_number + 1):
+                occurrence_date = date(year, month, day)
+
+                if occurrence_date.weekday() == service.day_of_week:
+                    candidates.append({
+                        "service_id": service.id,
+                        "name": service.name,
+                        "service_type": service.service_type,
+                        "description": service.description,
+                        "date": occurrence_date.isoformat(),
+                        "time": service.time.isoformat(),
+                        "day_of_week": service.day_of_week,
+                        "already_generated": (
+                            service.id,
+                            occurrence_date,
+                        ) in existing_keys,
+                    })
+
+        for service in special_services:
+            candidates.append({
+                "service_id": service.id,
+                "name": service.name,
+                "service_type": service.service_type,
+                "description": service.description,
+                "date": service.date.isoformat(),
+                "time": service.time.isoformat(),
+                "day_of_week": None,
+                "already_generated": (
+                    service.id,
+                    service.date,
+                ) in existing_keys,
+            })
+
+        candidates.sort(
+            key=lambda item: (
+                item["date"],
+                item["time"],
+                item["name"],
+            )
+        )
+
+        return Response({
+            "church": church.id,
+            "church_name": church.name,
+            "year": year,
+            "month": month,
+            "total": len(candidates),
+            "occurrences": candidates,
+        })
+
+
+
+class MonthlyOccurrenceGenerateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+
+        church_id = request.data.get("church")
+        year = request.data.get("year")
+        month = request.data.get("month")
+        selected_occurrences = request.data.get("occurrences")
+
+        if (
+            church_id is None
+            or year is None
+            or month is None
+            or not isinstance(selected_occurrences, list)
+        ):
+            raise ValidationError({
+                "detail": "Informe church, year, month e occurrences."
+            })
+
+        try:
+            church_id = int(church_id)
+            year = int(year)
+            month = int(month)
+
+            if not 1 <= year <= 9999 or not 1 <= month <= 12:
+                raise ValueError()
+
+        except (ValueError, TypeError):
+            raise ValidationError({
+                "detail": "Igreja, ano ou mês inválidos."
+            })
+
+        church = get_object_or_404(
+            Church,
+            pk=church_id,
+            is_active=True,
+        )
+
+        if not user.is_superuser:
+            is_church_admin = ChurchMembership.objects.filter(
+                user=user,
+                church=church,
+                role=ChurchMembership.Role.ADMIN,
+                is_active=True,
+                church__is_active=True,
+            ).exists()
+
+            if not is_church_admin:
+                raise PermissionDenied(
+                    "Você não tem permissão para gerar ocorrências "
+                    "nesta igreja."
+                )
+
+        first_day = date(year, month, 1)
+
+        import calendar
+        last_day = date(
+            year,
+            month,
+            calendar.monthrange(year, month)[1],
+        )
+
+        validated_selections = []
+        selected_keys = set()
+
+        with transaction.atomic():
+
+            for item in selected_occurrences:
+                if not isinstance(item, dict):
+                    raise ValidationError({
+                        "occurrences": "Cada ocorrência deve ser um objeto."
+                    })
+
+                service_id = item.get("service_id")
+                occurrence_date_value = item.get("date")
+
+                try:
+                    service_id = int(service_id)
+                    occurrence_date = date.fromisoformat(
+                        occurrence_date_value
+                    )
+                except (ValueError, TypeError):
+                    raise ValidationError({
+                        "occurrences": "Culto ou data inválidos."
+                    })
+
+                if not first_day <= occurrence_date <= last_day:
+                    raise ValidationError({
+                        "occurrences": (
+                            "A data selecionada não pertence ao mês informado."
+                        )
+                    })
+
+                key = (service_id, occurrence_date)
+
+                if key in selected_keys:
+                    raise ValidationError({
+                        "occurrences": "Existem seleções duplicadas."
+                    })
+
+                selected_keys.add(key)
+
+                service = Service.objects.select_for_update().filter(
+                    pk=service_id,
+                    church=church,
+                    is_active=True,
+                ).first()
+
+                if service is None:
+                    raise ValidationError({
+                        "occurrences": (
+                            "Um dos cultos não existe, está inativo "
+                            "ou não pertence à igreja."
+                        )
+                    })
+
+                if service.service_type == Service.ServiceType.FIXED:
+                    if (
+                        service.day_of_week is None
+                        or occurrence_date.weekday() != service.day_of_week
+                    ):
+                        raise ValidationError({
+                            "occurrences": (
+                                f"A data selecionada não corresponde "
+                                f"ao dia cadastrado para {service.name}."
+                            )
+                        })
+
+                    day_of_week = service.day_of_week
+
+                elif service.service_type == Service.ServiceType.SPECIAL:
+                    if service.date != occurrence_date:
+                        raise ValidationError({
+                            "occurrences": (
+                                f"A data selecionada não corresponde "
+                                f"à data cadastrada para {service.name}."
+                            )
+                        })
+
+                    day_of_week = None
+
+                else:
+                    raise ValidationError({
+                        "occurrences": "Tipo de culto inválido."
+                    })
+
+                validated_selections.append({
+                    "service": service,
+                    "date": occurrence_date,
+                    "day_of_week": day_of_week,
+                })
+
+            created = []
+            already_generated = []
+
+            for selection in validated_selections:
+                service = selection["service"]
+                occurrence_date = selection["date"]
+
+                existing = ServiceOccurrence.objects.filter(
+                    service=service,
+                    church=church,
+                    date=occurrence_date,
+                ).first()
+
+                if existing:
+                    already_generated.append({
+                        "occurrence_id": existing.id,
+                        "service_id": service.id,
+                        "date": occurrence_date.isoformat(),
+                    })
+                    continue
+
+                occurrence = ServiceOccurrence.objects.create(
+                    service=service,
+                    church=church,
+                    name=service.name,
+                    service_type=service.service_type,
+                    description=service.description,
+                    date=occurrence_date,
+                    time=service.time,
+                    day_of_week=selection["day_of_week"],
+                )
+
+                created.append({
+                    "id": occurrence.id,
+                    "service_id": service.id,
+                    "name": occurrence.name,
+                    "date": occurrence.date.isoformat(),
+                    "time": occurrence.time.isoformat(),
+                })
+
+        return Response(
+            {
+                "message": "Processamento das ocorrências concluído.",
+                "created_count": len(created),
+                "already_generated_count": len(already_generated),
+                "created": created,
+                "already_generated": already_generated,
+            },
+            status=(
+                status.HTTP_201_CREATED
+                if created
+                else status.HTTP_200_OK
+            ),
+        )

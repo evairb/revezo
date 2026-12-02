@@ -1,0 +1,44 @@
+from django.urls import path
+
+from .views import (
+    ServiceOccurrenceListView,
+    OccurrenceMinistryListCreateView,
+    OccurrenceFunctionRequirementListCreateView,
+    OccurrenceFunctionRequirementUpdateView,
+    MonthlyOccurrencePreviewView,
+    MonthlyOccurrenceGenerateView,
+)
+
+
+urlpatterns = [
+    path(
+        "occurrences/",
+        ServiceOccurrenceListView.as_view(),
+        name="occurrence-list",
+    ),
+    path(
+        "occurrence-ministries/",
+        OccurrenceMinistryListCreateView.as_view(),
+        name="occurrence-ministry-list-create",
+    ),
+    path(
+        "function-requirements/",
+        OccurrenceFunctionRequirementListCreateView.as_view(),
+        name="function-requirement-list-create",
+    ),
+    path(
+        "function-requirements/<int:pk>/",
+        OccurrenceFunctionRequirementUpdateView.as_view(),
+        name="function-requirement-update",
+    ),
+    path(
+        "occurrences/monthly-preview/",
+        MonthlyOccurrencePreviewView.as_view(),
+        name="monthly-occurrence-preview",
+    ),
+    path(
+        "occurrences/monthly-generate/",
+        MonthlyOccurrenceGenerateView.as_view(),
+        name="monthly-occurrence-generate",
+    ),
+]

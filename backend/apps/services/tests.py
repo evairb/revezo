@@ -287,3 +287,80 @@ class ServiceAPITests(APITestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    # Duplicação de cultos
+    def test_church_admin_can_duplicate_fixed_service(self):
+        self.authenticate(self.church_admin)
+
+        response = self.client.post(
+            f"{self.url}{self.service_1.id}/duplicate/",
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        duplicated = Service.objects.get(id=response.data["id"])
+
+        self.assertNotEqual(duplicated.id, self.service_1.id)
+        self.assertEqual(duplicated.name, self.service_1.name)
+        self.assertEqual(duplicated.day_of_week, self.service_1.day_of_week)
+        self.assertEqual(
+            duplicated.time.strftime("%H:%M"),
+            self.service_1.time,
+        )
+        self.assertTrue(duplicated.is_active)
+
+    def test_church_admin_can_duplicate_special_service_with_new_date(self):
+        self.authenticate(self.ministry_admin)
+
+        # Este usuário é membro, mas não administrador da igreja.
+        response = self.client.post(
+            f"{self.url}{self.service_2.id}/duplicate/",
+            {"date": "2026-12-27"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_church_admin_can_duplicate_special_service(self):
+        self.authenticate(self.master)
+
+        response = self.client.post(
+            f"{self.url}{self.service_2.id}/duplicate/",
+            {"date": "2026-12-27"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        duplicated = Service.objects.get(id=response.data["id"])
+
+        self.assertEqual(duplicated.date.isoformat(), "2026-12-27")
+        self.assertEqual(
+            duplicated.service_type,
+            Service.ServiceType.SPECIAL,
+        )
+        self.assertTrue(duplicated.is_active)
+
+    def test_special_service_duplication_requires_new_date(self):
+        self.authenticate(self.master)
+
+        response = self.client.post(
+            f"{self.url}{self.service_2.id}/duplicate/",
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_church_admin_cannot_duplicate_another_church_service(self):
+        self.authenticate(self.church_admin)
+
+        response = self.client.post(
+            f"{self.url}{self.service_2.id}/duplicate/",
+            {"date": "2026-12-27"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

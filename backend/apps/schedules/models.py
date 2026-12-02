@@ -1,3 +1,155 @@
 from django.db import models
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 
-# Create your models here.
+
+class ServiceOccurrence(models.Model):
+    service = models.ForeignKey(
+        "services.Service",
+        on_delete=models.PROTECT,
+        related_name="occurrences",
+        verbose_name="Culto de origem",
+    )
+
+    church = models.ForeignKey(
+        "churches.Church",
+        on_delete=models.PROTECT,
+        related_name="service_occurrences",
+        verbose_name="Igreja",
+    )
+
+    name = models.CharField(
+        max_length=150,
+        verbose_name="Nome do culto",
+    )
+
+    service_type = models.CharField(
+        max_length=20,
+        verbose_name="Tipo de culto",
+    )
+
+    description = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Descrição",
+    )
+
+    date = models.DateField(
+        verbose_name="Data da ocorrência",
+    )
+
+    time = models.TimeField(
+        verbose_name="Horário",
+    )
+
+    day_of_week = models.IntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Dia da semana de referência",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        ordering = ["date", "time", "name"]
+        verbose_name = "Ocorrência de culto"
+        verbose_name_plural = "Ocorrências de cultos"
+
+    def __str__(self):
+        return f"{self.name} - {self.date}"
+
+
+class OccurrenceMinistry(models.Model):
+    occurrence = models.ForeignKey(
+        ServiceOccurrence,
+        on_delete=models.PROTECT,
+        related_name="ministry_participations",
+        verbose_name="Ocorrência",
+    )
+
+    ministry = models.ForeignKey(
+        "ministries.Ministry",
+        on_delete=models.PROTECT,
+        related_name="occurrence_participations",
+        verbose_name="Ministério",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ministry__name"]
+        verbose_name = "Participação de ministério"
+        verbose_name_plural = "Participações de ministérios"
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["occurrence", "ministry"],
+                name="unique_ministry_per_occurrence",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if (
+            self.occurrence_id
+            and self.ministry_id
+            and self.occurrence.church_id != self.ministry.church_id
+        ):
+            raise ValidationError(
+                "O ministério precisa pertencer à mesma igreja da ocorrência."
+            )
+
+    def __str__(self):
+        return f"{self.ministry.name} - {self.occurrence}"
+
+
+class OccurrenceFunctionRequirement(models.Model):
+    occurrence_ministry = models.ForeignKey(
+        OccurrenceMinistry,
+        on_delete=models.PROTECT,
+        related_name="function_requirements",
+        verbose_name="Participação do ministério",
+    )
+
+    function = models.ForeignKey(
+        "ministries.MinistryFunction",
+        on_delete=models.PROTECT,
+        related_name="occurrence_requirements",
+        verbose_name="Função",
+    )
+
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+
+    class Meta:
+        ordering = ["function__name"]
+        verbose_name = "Necessidade de função"
+        verbose_name_plural = "Necessidades de funções"
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["occurrence_ministry", "function"],
+                name="unique_function_per_occurrence_ministry",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1),
+                name="requirement_quantity_gte_1",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if (
+            self.occurrence_ministry_id
+            and self.function_id
+            and self.occurrence_ministry.ministry_id != self.function.ministry_id
+        ):
+            raise ValidationError(
+                "A função precisa pertencer ao ministério selecionado."
+            )
+
+    def __str__(self):
+        return f"{self.function.name} - {self.quantity} pessoa(s)"
