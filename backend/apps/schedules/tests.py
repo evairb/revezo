@@ -444,7 +444,6 @@ class MonthlyOccurrencePreviewAPITests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
-
 class MonthlyOccurrenceGenerateAPITests(TestCase):
 
     def setUp(self):

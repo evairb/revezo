@@ -322,7 +322,6 @@ class MonthlyOccurrencePreviewView(APIView):
         })
 
 
-
 class MonthlyOccurrenceGenerateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
