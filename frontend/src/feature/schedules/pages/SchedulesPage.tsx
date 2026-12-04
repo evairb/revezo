@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarDays,
   Clock,
@@ -7,11 +7,16 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
+  Settings2,
 } from "lucide-react";
 
 import { useChurchContext } from "../../../app/providers/ChurchProvider";
 import { useMonthlyOccurrences } from "../hooks/useMonthlyOccurrences";
 import { useServiceOccurrences } from "../hooks/useServiceOccurrences";
+
+import { getMinistries } from "../../ministries/service";
+
+import { OccurrenceConfigurationPanel } from "../components/OccurrenceConfigurationPanel";
 
 import { WEEKDAYS } from "../../services/types";
 
@@ -22,6 +27,11 @@ const formatDate = (date: string) => {
 const formatTime = (time: string) => {
   return time.slice(0, 5);
 };
+
+interface MinistryOption {
+  id: number;
+  name: string;
+}
 
 export const SchedulesPage = () => {
   const { activeChurch } = useChurchContext();
@@ -53,14 +63,84 @@ export const SchedulesPage = () => {
     ).padStart(2, "0")}`;
   });
 
+  const [expandedOccurrenceId, setExpandedOccurrenceId] =
+    useState<number | null>(null);
+
+  const [availableMinistries, setAvailableMinistries] =
+    useState<MinistryOption[]>([]);
+
+  const [loadingMinistries, setLoadingMinistries] = useState(false);
+  const [ministriesError, setMinistriesError] = useState<string | null>(
+    null,
+  );
+
   const canGenerate =
     activeChurch?.role === "master" ||
     activeChurch?.role === "admin";
+
+  const canManageOccurrences =
+    canGenerate || Boolean(activeChurch?.is_ministry_admin);
 
   const [year, month] = selectedMonth.split("-").map(Number);
 
   const isCurrentPreview =
     preview?.year === year && preview?.month === month;
+
+  // Carrega os ministérios que o usuário pode administrar.
+  useEffect(() => {
+    let cancelled = false;
+
+    setAvailableMinistries([]);
+    setMinistriesError(null);
+
+    if (!activeChurch) {
+      setLoadingMinistries(false);
+      return;
+    }
+
+    if (canGenerate) {
+      setLoadingMinistries(true);
+
+      getMinistries(activeChurch.id)
+        .then((response) => {
+          if (cancelled) return;
+
+          setAvailableMinistries(
+            response.results
+              .filter((ministry) => ministry.is_active)
+              .map((ministry) => ({
+                id: ministry.id,
+                name: ministry.name,
+              })),
+          );
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setMinistriesError(
+              "Não foi possível carregar os ministérios da igreja.",
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoadingMinistries(false);
+          }
+        });
+    } else {
+      setAvailableMinistries(
+        activeChurch.administered_ministries.map((ministry) => ({
+          id: ministry.id,
+          name: ministry.name,
+        })),
+      );
+
+      setLoadingMinistries(false);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeChurch, canGenerate]);
 
   const handleLoadPreview = async () => {
     if (!activeChurch) return;
@@ -124,7 +204,7 @@ export const SchedulesPage = () => {
         </p>
       </div>
 
-      {/* Ocorrências geradas */}
+      {/* OCORRÊNCIAS GERADAS */}
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="flex flex-col justify-between gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center">
@@ -182,44 +262,86 @@ export const SchedulesPage = () => {
             {occurrences.map((occurrence) => {
               const weekday = getWeekday(occurrence.day_of_week);
 
+              const isConfigurationOpen =
+                expandedOccurrenceId === occurrence.id;
+
               return (
-                <div
-                  key={occurrence.id}
-                  className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-foreground">
-                        {occurrence.name}
-                      </h3>
+                <div key={occurrence.id} className="p-5">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold text-foreground">
+                          {occurrence.name}
+                        </h3>
 
-                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                        {occurrence.service_type === "fixed"
-                          ? "Fixo"
-                          : "Especial"}
-                      </span>
+                        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                          {occurrence.service_type === "fixed"
+                            ? "Fixo"
+                            : "Especial"}
+                        </span>
+                      </div>
+
+                      {occurrence.description && (
+                        <p className="mt-1 text-sm text-muted">
+                          {occurrence.description}
+                        </p>
+                      )}
+
+                      <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted">
+                        <span className="inline-flex items-center gap-2">
+                          <CalendarDays size={16} />
+                          {formatDate(occurrence.date)}
+                        </span>
+
+                        <span className="inline-flex items-center gap-2">
+                          <Clock size={16} />
+                          {formatTime(occurrence.time)}
+                        </span>
+
+                        {weekday && <span>{weekday}</span>}
+                      </div>
                     </div>
 
-                    {occurrence.description && (
-                      <p className="mt-1 text-sm text-muted">
-                        {occurrence.description}
-                      </p>
+                    {canManageOccurrences && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedOccurrenceId(
+                            isConfigurationOpen
+                              ? null
+                              : occurrence.id,
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-background"
+                      >
+                        <Settings2 size={17} />
+
+                        {isConfigurationOpen
+                          ? "Fechar configuração"
+                          : "Configurar ministérios"}
+                      </button>
                     )}
-
-                    <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted">
-                      <span className="inline-flex items-center gap-2">
-                        <CalendarDays size={16} />
-                        {formatDate(occurrence.date)}
-                      </span>
-
-                      <span className="inline-flex items-center gap-2">
-                        <Clock size={16} />
-                        {formatTime(occurrence.time)}
-                      </span>
-
-                      {weekday && <span>{weekday}</span>}
-                    </div>
                   </div>
+
+                  {isConfigurationOpen && (
+                    <>
+                      {loadingMinistries ? (
+                        <div className="mt-4 flex items-center gap-2 text-sm text-muted">
+                          <Loader2 size={17} className="animate-spin" />
+                          Carregando ministérios...
+                        </div>
+                      ) : ministriesError ? (
+                        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                          {ministriesError}
+                        </div>
+                      ) : (
+                        <OccurrenceConfigurationPanel
+                          occurrence={occurrence}
+                          availableMinistries={availableMinistries}
+                        />
+                      )}
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -235,7 +357,7 @@ export const SchedulesPage = () => {
         )}
       </div>
 
-      {/* Geração mensal: somente administradores da igreja */}
+      {/* GERAÇÃO MENSAL: SOMENTE ADMINISTRADORES DA IGREJA */}
 
       {canGenerate && (
         <>
@@ -445,13 +567,13 @@ export const SchedulesPage = () => {
         </>
       )}
 
-      {!canGenerate && (
+      {!canGenerate && !canManageOccurrences && (
         <div className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4">
           <AlertCircle size={20} className="mt-0.5 shrink-0 text-muted" />
 
           <p className="text-sm text-muted">
-            A geração mensal de ocorrências está disponível apenas
-            para administradores da igreja.
+            A geração mensal e a configuração dos ministérios estão disponíveis
+            apenas para administradores autorizados.
           </p>
         </div>
       )}

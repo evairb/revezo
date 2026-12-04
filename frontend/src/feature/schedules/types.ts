@@ -7,6 +7,7 @@ export interface MonthlyOccurrence {
   date: string;
   time: string;
   day_of_week: number | null;
+  already_generated: boolean;
 }
 
 export interface MonthlyOccurrencePreview {
