@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Plus,
   Search,
@@ -9,12 +9,16 @@ import {
   Power,
   Loader2,
   Copy,
+  Settings2,
 } from "lucide-react";
 
 import { useServices } from "../hooks/useServices";
 import { ServiceFormModal } from "../components/ServiceFormModal";
 import { WEEKDAYS, type Service } from "../types";
 import { DuplicateServiceModal } from "../components/DuplicateServiceModal";
+import { useChurchContext } from "../../../app/providers/ChurchProvider";
+import { getMinistries } from "../../ministries/service";
+import { ServiceConfigurationPanel } from "../../schedules/components/ServiceConfigurationPanel";
 
 const formatTime = (time: string) => time.slice(0, 5);
 
@@ -38,6 +42,54 @@ export const ServicesPage = () => {
     updateFilters,
     duplicateExistingService,
   } = useServices();
+
+  const { activeChurch } = useChurchContext();
+
+  const [selectedServiceConfiguration, setSelectedServiceConfiguration] =
+    useState<Service | null>(null);
+
+  const [availableMinistries, setAvailableMinistries] = useState<
+    { id: number; name: string }[]
+  >([]);
+
+  const canManageConfigurations =
+    activeChurch?.role === "master" ||
+    activeChurch?.role === "admin" ||
+    activeChurch?.is_ministry_admin === true;
+
+  useEffect(() => {
+    const loadAvailableMinistries = async () => {
+      if (!activeChurch || !canManageConfigurations) {
+        setAvailableMinistries([]);
+        return;
+      }
+
+      if (activeChurch.role === "master" || activeChurch.role === "admin") {
+        try {
+          const response = await getMinistries(activeChurch.id);
+
+          setAvailableMinistries(
+            response.results
+              .filter((ministry) => ministry.is_active)
+              .map((ministry) => ({
+                id: ministry.id,
+                name: ministry.name,
+              })),
+          );
+        } catch {
+          setAvailableMinistries([]);
+        }
+
+        return;
+      }
+
+      setAvailableMinistries(
+        activeChurch.administered_ministries,
+      );
+    };
+
+    void loadAvailableMinistries();
+  }, [activeChurch, canManageConfigurations]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
@@ -271,9 +323,49 @@ export const ServicesPage = () => {
                     </span>
                   </div>
                 </div>
+                {canManageConfigurations && (
+                  <div className="flex items-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedServiceConfiguration(
+                          selectedServiceConfiguration?.id === service.id
+                            ? null
+                            : service,
+                        )
+                      }
+                      className={`rounded-lg border border-border p-2 transition hover:bg-surface hover:text-foreground ${selectedServiceConfiguration?.id === service.id
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted"
+                        }`}
+                      title="Configurar padrão do culto"
+                    >
+                      <Settings2 size={18} />
+                    </button>
+                  </div>
+                )}
 
                 {canManageServices && (
                   <div className="flex items-center gap-2">
+                    {canManageConfigurations && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedServiceConfiguration(
+                            selectedServiceConfiguration?.id === service.id
+                              ? null
+                              : service,
+                          )
+                        }
+                        className={`rounded-lg border border-border p-2 transition hover:bg-surface hover:text-foreground ${selectedServiceConfiguration?.id === service.id
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted"
+                          }`}
+                        title="Configurar padrão do culto"
+                      >
+                        <Settings2 size={18} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openEditModal(service)}
@@ -318,6 +410,13 @@ export const ServicesPage = () => {
           </div>
         )}
       </div>
+      {selectedServiceConfiguration && canManageConfigurations && (
+        <ServiceConfigurationPanel
+          serviceId={selectedServiceConfiguration.id}
+          serviceName={selectedServiceConfiguration.name}
+          availableMinistries={availableMinistries}
+        />
+      )}
 
       {modalOpen && (
         <ServiceFormModal

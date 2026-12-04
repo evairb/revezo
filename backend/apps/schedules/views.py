@@ -19,12 +19,21 @@ from apps.services.models import Service
 from apps.ministries.models import MinistryMembership
 from apps.churches.models import ChurchMembership
 
-from .models import ServiceOccurrence, OccurrenceMinistry, OccurrenceFunctionRequirement
+from .models import (
+    ServiceOccurrence,
+    OccurrenceMinistry,
+    OccurrenceFunctionRequirement,
+    ServiceMinistryConfiguration,
+    ServiceFunctionRequirement,
+)
 from .serializers import (
     ServiceOccurrenceSerializer,
     OccurrenceMinistrySerializer,
     OccurrenceFunctionRequirementSerializer,
-    OccurrenceFunctionRequirementUpdateSerializer
+    OccurrenceFunctionRequirementUpdateSerializer,
+    ServiceMinistryConfigurationSerializer,
+    ServiceFunctionRequirementSerializer,
+    ServiceFunctionRequirementUpdateSerializer,
 )
 
 from .permissions import IsSystemMasterOrOccurrenceMinistryAdmin
@@ -508,6 +517,27 @@ class MonthlyOccurrenceGenerateView(APIView):
                     day_of_week=selection["day_of_week"],
                 )
 
+                standard_configurations = (
+                    ServiceMinistryConfiguration.objects
+                    .filter(service=service)
+                    .prefetch_related("function_requirements")
+                )
+
+                for standard_configuration in standard_configurations:
+                    occurrence_ministry = OccurrenceMinistry.objects.create(
+                        occurrence=occurrence,
+                        ministry=standard_configuration.ministry,
+                    )
+
+                    for requirement in (
+                        standard_configuration.function_requirements.all()
+                    ):
+                        OccurrenceFunctionRequirement.objects.create(
+                            occurrence_ministry=occurrence_ministry,
+                            function=requirement.function,
+                            quantity=requirement.quantity,
+                        )
+
                 created.append({
                     "id": occurrence.id,
                     "service_id": service.id,
@@ -530,3 +560,142 @@ class MonthlyOccurrenceGenerateView(APIView):
                 else status.HTTP_200_OK
             ),
         )
+
+
+class ServiceMinistryConfigurationListCreateView(
+    generics.ListCreateAPIView
+):
+    serializer_class = ServiceMinistryConfigurationSerializer
+    permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = ServiceMinistryConfiguration.objects.select_related(
+            "service",
+            "service__church",
+            "ministry",
+            "ministry__church",
+        )
+
+        if not user.is_superuser:
+            queryset = queryset.filter(
+                Q(
+                    service__church__memberships__user=user,
+                    service__church__memberships__role=ChurchMembership.Role.ADMIN,
+                    service__church__memberships__is_active=True,
+                    service__church__is_active=True,
+                )
+                | Q(
+                    ministry__memberships__user=user,
+                    ministry__memberships__role=MinistryMembership.Role.ADMIN,
+                    ministry__memberships__is_active=True,
+                    ministry__is_active=True,
+                    ministry__church__is_active=True,
+                )
+            ).distinct()
+
+        service_id = self.request.query_params.get("service")
+        ministry_id = self.request.query_params.get("ministry")
+
+        if service_id:
+            queryset = queryset.filter(service_id=service_id)
+
+        if ministry_id:
+            queryset = queryset.filter(ministry_id=ministry_id)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        ministry = serializer.validated_data["ministry"]
+
+        permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+        if not user.is_superuser and not permission.has_scope_permission(
+            user,
+            ministry,
+        ):
+            raise PermissionDenied(
+                "Você não tem autorização para configurar este ministério."
+            )
+
+        serializer.save()
+
+
+class ServiceFunctionRequirementListCreateView(
+    generics.ListCreateAPIView
+):
+    serializer_class = ServiceFunctionRequirementSerializer
+    permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = ServiceFunctionRequirement.objects.select_related(
+            "service_ministry",
+            "service_ministry__service",
+            "service_ministry__ministry",
+            "function",
+        )
+
+        if not user.is_superuser:
+            queryset = queryset.filter(
+                Q(
+                    service_ministry__service__church__memberships__user=user,
+                    service_ministry__service__church__memberships__role=ChurchMembership.Role.ADMIN,
+                    service_ministry__service__church__memberships__is_active=True,
+                    service_ministry__service__church__is_active=True,
+                )
+                | Q(
+                    service_ministry__ministry__memberships__user=user,
+                    service_ministry__ministry__memberships__role=MinistryMembership.Role.ADMIN,
+                    service_ministry__ministry__memberships__is_active=True,
+                    service_ministry__ministry__is_active=True,
+                    service_ministry__ministry__church__is_active=True,
+                )
+            ).distinct()
+
+        service_id = self.request.query_params.get("service")
+        ministry_id = self.request.query_params.get("ministry")
+
+        if service_id:
+            queryset = queryset.filter(
+                service_ministry__service_id=service_id
+            )
+
+        if ministry_id:
+            queryset = queryset.filter(
+                service_ministry__ministry_id=ministry_id
+            )
+
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        service_ministry = serializer.validated_data["service_ministry"]
+
+        permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+        if not user.is_superuser and not permission.has_scope_permission(
+            user,
+            service_ministry,
+        ):
+            raise PermissionDenied(
+                "Você não tem autorização para configurar este ministério."
+            )
+
+        serializer.save()
+
+
+class ServiceFunctionRequirementUpdateView(
+    generics.UpdateAPIView
+):
+    queryset = ServiceFunctionRequirement.objects.select_related(
+        "service_ministry",
+        "service_ministry__service",
+        "service_ministry__ministry",
+        "function",
+    )
+    serializer_class = ServiceFunctionRequirementUpdateSerializer
+    permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]

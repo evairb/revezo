@@ -13,6 +13,8 @@ from .models import (
     ServiceOccurrence,
     OccurrenceMinistry,
     OccurrenceFunctionRequirement,
+    ServiceMinistryConfiguration,
+    ServiceFunctionRequirement,
 )
 
 
@@ -652,3 +654,363 @@ class MonthlyOccurrenceGenerateAPITests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(ServiceOccurrence.objects.count(), 0)
+
+
+class ServiceConfigurationAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+        self.church = Church.objects.create(name="Igreja Principal")
+        self.other_church = Church.objects.create(name="Outra Igreja")
+
+        self.church_admin = User.objects.create_user(
+            email="admin.padrao@example.com",
+            password="test-password",
+        )
+
+        ChurchMembership.objects.create(
+            user=self.church_admin,
+            church=self.church,
+            role=ChurchMembership.Role.ADMIN,
+        )
+
+        self.ministry_admin = User.objects.create_user(
+            email="admin.ministerio.padrao@example.com",
+            password="test-password",
+        )
+
+        ChurchMembership.objects.create(
+            user=self.ministry_admin,
+            church=self.church,
+            role=ChurchMembership.Role.MEMBER,
+        )
+
+        self.member = User.objects.create_user(
+            email="membro.padrao@example.com",
+            password="test-password",
+        )
+
+        ChurchMembership.objects.create(
+            user=self.member,
+            church=self.church,
+            role=ChurchMembership.Role.MEMBER,
+        )
+
+        self.ministry = Ministry.objects.create(
+            church=self.church,
+            name="Louvor",
+        )
+
+        self.other_ministry = Ministry.objects.create(
+            church=self.church,
+            name="Recepção",
+        )
+
+        self.foreign_ministry = Ministry.objects.create(
+            church=self.other_church,
+            name="Louvor",
+        )
+
+        MinistryMembership.objects.create(
+            user=self.ministry_admin,
+            ministry=self.ministry,
+            role=MinistryMembership.Role.ADMIN,
+        )
+
+        self.function = MinistryFunction.objects.create(
+            ministry=self.ministry,
+            name="Vocal",
+        )
+
+        self.other_function = MinistryFunction.objects.create(
+            ministry=self.other_ministry,
+            name="Recepcionista",
+        )
+
+        self.service = Service.objects.create(
+            church=self.church,
+            name="Culto de Domingo",
+            service_type=Service.ServiceType.FIXED,
+            day_of_week=Service.Weekday.SUNDAY,
+            time=time(19, 0),
+        )
+
+        self.configuration_url = (
+            "/api/schedules/service-ministry-configurations/"
+        )
+
+        self.requirement_url = (
+            "/api/schedules/service-function-requirements/"
+        )
+
+        self.client.force_authenticate(user=self.church_admin)
+
+    def create_configuration(self):
+        return ServiceMinistryConfiguration.objects.create(
+            service=self.service,
+            ministry=self.ministry,
+        )
+
+    def create_requirement(self, configuration=None, quantity=2):
+        configuration = configuration or self.create_configuration()
+
+        return ServiceFunctionRequirement.objects.create(
+            service_ministry=configuration,
+            function=self.function,
+            quantity=quantity,
+        )
+
+    def test_church_admin_can_create_standard_configuration(self):
+        response = self.client.post(
+            self.configuration_url,
+            {
+                "service": self.service.id,
+                "ministry": self.ministry.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertTrue(
+            ServiceMinistryConfiguration.objects.filter(
+                service=self.service,
+                ministry=self.ministry,
+            ).exists()
+        )
+
+    def test_ministry_admin_can_configure_own_ministry(self):
+        self.client.force_authenticate(user=self.ministry_admin)
+
+        response = self.client.post(
+            self.configuration_url,
+            {
+                "service": self.service.id,
+                "ministry": self.ministry.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_ministry_admin_cannot_configure_another_ministry(self):
+        self.client.force_authenticate(user=self.ministry_admin)
+
+        response = self.client.post(
+            self.configuration_url,
+            {
+                "service": self.service.id,
+                "ministry": self.other_ministry.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_regular_member_cannot_create_configuration(self):
+        self.client.force_authenticate(user=self.member)
+
+        response = self.client.post(
+            self.configuration_url,
+            {
+                "service": self.service.id,
+                "ministry": self.ministry.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_rejects_ministry_from_another_church(self):
+        response = self.client.post(
+            self.configuration_url,
+            {
+                "service": self.service.id,
+                "ministry": self.foreign_ministry.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_church_admin_can_create_function_requirement(self):
+        configuration = self.create_configuration()
+
+        response = self.client.post(
+            self.requirement_url,
+            {
+                "service_ministry": configuration.id,
+                "function": self.function.id,
+                "quantity": 3,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertTrue(
+            ServiceFunctionRequirement.objects.filter(
+                service_ministry=configuration,
+                function=self.function,
+                quantity=3,
+            ).exists()
+        )
+
+    def test_rejects_function_from_another_ministry(self):
+        configuration = self.create_configuration()
+
+        response = self.client.post(
+            self.requirement_url,
+            {
+                "service_ministry": configuration.id,
+                "function": self.other_function.id,
+                "quantity": 2,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_rejects_quantity_below_one(self):
+        configuration = self.create_configuration()
+
+        response = self.client.post(
+            self.requirement_url,
+            {
+                "service_ministry": configuration.id,
+                "function": self.function.id,
+                "quantity": 0,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_can_update_standard_requirement_quantity(self):
+        requirement = self.create_requirement(quantity=2)
+
+        response = self.client.patch(
+            f"{self.requirement_url}{requirement.id}/",
+            {"quantity": 5},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        requirement.refresh_from_db()
+        self.assertEqual(requirement.quantity, 5)
+
+    def test_monthly_generation_copies_standard_configuration(self):
+        configuration = self.create_configuration()
+        self.create_requirement(configuration, quantity=3)
+
+        response = self.client.post(
+            "/api/schedules/occurrences/monthly-generate/",
+            {
+                "church": self.church.id,
+                "year": 2027,
+                "month": 1,
+                "occurrences": [
+                    {
+                        "service_id": self.service.id,
+                        "date": "2027-01-03",
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        occurrence = ServiceOccurrence.objects.get(
+            service=self.service,
+            date=date(2027, 1, 3),
+        )
+
+        participation = OccurrenceMinistry.objects.get(
+            occurrence=occurrence,
+            ministry=self.ministry,
+        )
+
+        requirement = OccurrenceFunctionRequirement.objects.get(
+            occurrence_ministry=participation,
+            function=self.function,
+        )
+
+        self.assertEqual(requirement.quantity, 3)
+
+    def test_standard_changes_do_not_change_existing_occurrences(self):
+        configuration = self.create_configuration()
+        standard_requirement = self.create_requirement(
+            configuration,
+            quantity=2,
+        )
+
+        self.client.post(
+            "/api/schedules/occurrences/monthly-generate/",
+            {
+                "church": self.church.id,
+                "year": 2027,
+                "month": 1,
+                "occurrences": [
+                    {
+                        "service_id": self.service.id,
+                        "date": "2027-01-03",
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        occurrence = ServiceOccurrence.objects.get(
+            service=self.service,
+            date=date(2027, 1, 3),
+        )
+
+        participation = OccurrenceMinistry.objects.get(
+            occurrence=occurrence,
+            ministry=self.ministry,
+        )
+
+        occurrence_requirement = OccurrenceFunctionRequirement.objects.get(
+            occurrence_ministry=participation,
+            function=self.function,
+        )
+
+        self.client.patch(
+            f"{self.requirement_url}{standard_requirement.id}/",
+            {"quantity": 6},
+            format="json",
+        )
+
+        occurrence_requirement.refresh_from_db()
+
+        self.assertEqual(occurrence_requirement.quantity, 2)
+
+    def test_duplicate_service_copies_standard_configuration(self):
+        configuration = self.create_configuration()
+        self.create_requirement(configuration, quantity=4)
+
+        response = self.client.post(
+            f"/api/services/{self.service.id}/duplicate/",
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        duplicated_service = Service.objects.get(
+            pk=response.data["id"],
+        )
+
+        duplicated_configuration = ServiceMinistryConfiguration.objects.get(
+            service=duplicated_service,
+            ministry=self.ministry,
+        )
+
+        duplicated_requirement = ServiceFunctionRequirement.objects.get(
+            service_ministry=duplicated_configuration,
+            function=self.function,
+        )
+
+        self.assertEqual(duplicated_requirement.quantity, 4)

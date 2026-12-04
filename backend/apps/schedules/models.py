@@ -153,3 +153,98 @@ class OccurrenceFunctionRequirement(models.Model):
 
     def __str__(self):
         return f"{self.function.name} - {self.quantity} pessoa(s)"
+
+
+class ServiceMinistryConfiguration(models.Model):
+    service = models.ForeignKey(
+        "services.Service",
+        on_delete=models.PROTECT,
+        related_name="ministry_configurations",
+        verbose_name="Culto",
+    )
+
+    ministry = models.ForeignKey(
+        "ministries.Ministry",
+        on_delete=models.PROTECT,
+        related_name="service_configurations",
+        verbose_name="Ministério",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ministry__name"]
+        verbose_name = "Configuração padrão de ministério"
+        verbose_name_plural = "Configurações padrão de ministérios"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["service", "ministry"],
+                name="unique_ministry_per_service",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if (
+            self.service_id
+            and self.ministry_id
+            and self.service.church_id != self.ministry.church_id
+        ):
+            raise ValidationError(
+                "O ministério precisa pertencer à mesma igreja do culto."
+            )
+
+    def __str__(self):
+        return f"{self.ministry.name} - {self.service.name}"
+
+
+class ServiceFunctionRequirement(models.Model):
+    service_ministry = models.ForeignKey(
+        ServiceMinistryConfiguration,
+        on_delete=models.PROTECT,
+        related_name="function_requirements",
+        verbose_name="Configuração do ministério",
+    )
+
+    function = models.ForeignKey(
+        "ministries.MinistryFunction",
+        on_delete=models.PROTECT,
+        related_name="service_requirements",
+        verbose_name="Função",
+    )
+
+    quantity = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+        verbose_name="Quantidade necessária",
+    )
+
+    class Meta:
+        ordering = ["function__name"]
+        verbose_name = "Necessidade padrão de função"
+        verbose_name_plural = "Necessidades padrão de funções"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["service_ministry", "function"],
+                name="unique_function_per_service_ministry",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1),
+                name="service_requirement_quantity_gte_1",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if (
+            self.service_ministry_id
+            and self.function_id
+            and self.service_ministry.ministry_id != self.function.ministry_id
+        ):
+            raise ValidationError(
+                "A função precisa pertencer ao ministério selecionado."
+            )
+
+    def __str__(self):
+        return f"{self.function.name} - {self.quantity} pessoa(s)"

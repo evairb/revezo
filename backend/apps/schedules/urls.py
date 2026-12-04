@@ -7,6 +7,9 @@ from .views import (
     OccurrenceFunctionRequirementUpdateView,
     MonthlyOccurrencePreviewView,
     MonthlyOccurrenceGenerateView,
+    ServiceMinistryConfigurationListCreateView,
+    ServiceFunctionRequirementListCreateView,
+    ServiceFunctionRequirementUpdateView,
 )
 
 
@@ -40,5 +43,20 @@ urlpatterns = [
         "occurrences/monthly-generate/",
         MonthlyOccurrenceGenerateView.as_view(),
         name="monthly-occurrence-generate",
+    ),
+    path(
+        "service-ministry-configurations/",
+        ServiceMinistryConfigurationListCreateView.as_view(),
+        name="service-ministry-configuration-list-create",
+    ),
+    path(
+        "service-function-requirements/",
+        ServiceFunctionRequirementListCreateView.as_view(),
+        name="service-function-requirement-list-create",
+    ),
+    path(
+        "service-function-requirements/<int:pk>/",
+        ServiceFunctionRequirementUpdateView.as_view(),
+        name="service-function-requirement-update",
     ),
 ]

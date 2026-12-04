@@ -10,6 +10,7 @@ from apps.churches.models import ChurchMembership
 from apps.services.models import Service
 from apps.services.serializers import ServiceSerializer
 from apps.services.permissions import ServicePermission
+from django.db import transaction
 
 
 class ServiceViewSet(viewsets.ModelViewSet):
@@ -149,9 +150,39 @@ class ServiceViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=payload)
         serializer.is_valid(raise_exception=True)
 
-        self._save_service(serializer)
+        from apps.schedules.models import (
+            ServiceMinistryConfiguration,
+            ServiceFunctionRequirement,
+        )
+
+        with transaction.atomic():
+            self._save_service(serializer)
+            duplicated = serializer.instance
+
+            original_configurations = (
+                ServiceMinistryConfiguration.objects
+                .filter(service=original)
+                .prefetch_related("function_requirements")
+            )
+
+            for original_configuration in original_configurations:
+                duplicated_configuration = (
+                    ServiceMinistryConfiguration.objects.create(
+                        service=duplicated,
+                        ministry=original_configuration.ministry,
+                    )
+                )
+
+                for requirement in (
+                    original_configuration.function_requirements.all()
+                ):
+                    ServiceFunctionRequirement.objects.create(
+                        service_ministry=duplicated_configuration,
+                        function=requirement.function,
+                        quantity=requirement.quantity,
+                    )
 
         return Response(
-            serializer.data,
+            self.get_serializer(duplicated).data,
             status=status.HTTP_201_CREATED,
         )

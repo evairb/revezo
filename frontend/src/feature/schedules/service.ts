@@ -11,6 +11,11 @@ import type {
   OccurrenceFunctionRequirement,
   OccurrenceFunctionRequirementPayload,
   OccurrenceFunctionRequirementUpdatePayload,
+  ServiceMinistryConfiguration,
+  ServiceMinistryConfigurationPayload,
+  ServiceFunctionRequirement,
+  ServiceFunctionRequirementPayload,
+  ServiceFunctionRequirementUpdatePayload,
 } from "./types";
 
 // PRÉVIA E GERAÇÃO MENSAL
@@ -123,6 +128,80 @@ export const updateOccurrenceFunctionRequirement = async (
 ): Promise<OccurrenceFunctionRequirement> => {
   const response = await api.patch<OccurrenceFunctionRequirement>(
     `/schedules/function-requirements/${requirementId}/`,
+    data,
+  );
+
+  return response.data;
+};
+
+// CONFIGURAÇÃO PADRÃO DO CULTO
+
+export const getServiceMinistryConfigurations = async (
+  serviceId: number,
+): Promise<ServiceMinistryConfiguration[]> => {
+  const response = await api.get<
+    PaginatedResponse<ServiceMinistryConfiguration>
+  >(
+    "/schedules/service-ministry-configurations/",
+    {
+      params: {
+        service: serviceId,
+      },
+    },
+  );
+
+  return response.data.results;
+};
+
+export const createServiceMinistryConfiguration = async (
+  data: ServiceMinistryConfigurationPayload,
+): Promise<ServiceMinistryConfiguration> => {
+  const response = await api.post<ServiceMinistryConfiguration>(
+    "/schedules/service-ministry-configurations/",
+    data,
+  );
+
+  return response.data;
+};
+
+// NECESSIDADES PADRÃO DE FUNÇÕES
+
+export const getServiceFunctionRequirements = async (
+  serviceId: number,
+  ministryId?: number,
+): Promise<ServiceFunctionRequirement[]> => {
+  const response = await api.get<
+    PaginatedResponse<ServiceFunctionRequirement>
+  >(
+    "/schedules/service-function-requirements/",
+    {
+      params: {
+        service: serviceId,
+        ...(ministryId && { ministry: ministryId }),
+      },
+    },
+  );
+
+  return response.data.results;
+};
+
+export const createServiceFunctionRequirement = async (
+  data: ServiceFunctionRequirementPayload,
+): Promise<ServiceFunctionRequirement> => {
+  const response = await api.post<ServiceFunctionRequirement>(
+    "/schedules/service-function-requirements/",
+    data,
+  );
+
+  return response.data;
+};
+
+export const updateServiceFunctionRequirement = async (
+  requirementId: number,
+  data: ServiceFunctionRequirementUpdatePayload,
+): Promise<ServiceFunctionRequirement> => {
+  const response = await api.patch<ServiceFunctionRequirement>(
+    `/schedules/service-function-requirements/${requirementId}/`,
     data,
   );
 

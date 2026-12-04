@@ -98,3 +98,34 @@ export interface OccurrenceFunctionRequirementPayload {
 export interface OccurrenceFunctionRequirementUpdatePayload {
   quantity: number;
 }
+
+// CONFIGURAÇÃO PADRÃO DO CULTO
+
+export interface ServiceMinistryConfiguration {
+  id: number;
+  service: number;
+  ministry: number;
+  created_at: string;
+}
+
+export interface ServiceMinistryConfigurationPayload {
+  service: number;
+  ministry: number;
+}
+
+export interface ServiceFunctionRequirement {
+  id: number;
+  service_ministry: number;
+  function: number;
+  quantity: number;
+}
+
+export interface ServiceFunctionRequirementPayload {
+  service_ministry: number;
+  function: number;
+  quantity: number;
+}
+
+export interface ServiceFunctionRequirementUpdatePayload {
+  quantity: number;
+}
