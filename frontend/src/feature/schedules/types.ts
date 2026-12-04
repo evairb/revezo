@@ -7,7 +7,6 @@ export interface MonthlyOccurrence {
   date: string;
   time: string;
   day_of_week: number | null;
-  already_generated: boolean;
 }
 
 export interface MonthlyOccurrencePreview {
@@ -64,4 +63,37 @@ export interface ServiceOccurrence {
   time: string;
   day_of_week: number | null;
   created_at: string;
+}
+
+// PARTICIPAÇÃO DE MINISTÉRIOS NA OCORRÊNCIA
+
+export interface OccurrenceMinistry {
+  id: number;
+  occurrence: number;
+  ministry: number;
+  created_at: string;
+}
+
+export interface OccurrenceMinistryPayload {
+  occurrence: number;
+  ministry: number;
+}
+
+// NECESSIDADES DE FUNÇÕES NA OCORRÊNCIA
+
+export interface OccurrenceFunctionRequirement {
+  id: number;
+  occurrence_ministry: number;
+  function: number;
+  quantity: number;
+}
+
+export interface OccurrenceFunctionRequirementPayload {
+  occurrence_ministry: number;
+  function: number;
+  quantity: number;
+}
+
+export interface OccurrenceFunctionRequirementUpdatePayload {
+  quantity: number;
 }
