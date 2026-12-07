@@ -1,6 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
+from django.conf import settings
 
 
 class ServiceOccurrence(models.Model):
@@ -248,3 +249,96 @@ class ServiceFunctionRequirement(models.Model):
 
     def __str__(self):
         return f"{self.function.name} - {self.quantity} pessoa(s)"
+
+
+class OccurrenceAssignment(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Ativa"
+        REPLACED = "replaced", "Substituída"
+        CANCELLED = "cancelled", "Cancelada"
+
+    requirement = models.ForeignKey(
+        OccurrenceFunctionRequirement,
+        on_delete=models.PROTECT,
+        related_name="assignments",
+        verbose_name="Necessidade da função",
+    )
+
+    membership = models.ForeignKey(
+        "ministries.MinistryMembership",
+        on_delete=models.PROTECT,
+        related_name="occurrence_assignments",
+        verbose_name="Integrante",
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+        verbose_name="Situação",
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_occurrence_assignments",
+        verbose_name="Criado por",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="closed_occurrence_assignments",
+        null=True,
+        blank=True,
+        verbose_name="Encerrado por",
+    )
+
+    closed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Data de encerramento",
+    )
+
+    replaced_by = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="replaces",
+        null=True,
+        blank=True,
+        verbose_name="Substituída por",
+    )
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = "Atribuição de escala"
+        verbose_name_plural = "Atribuições de escala"
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["requirement", "membership"],
+                condition=models.Q(status="active"),
+                name="unique_active_assignment_per_member_requirement",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.requirement_id and self.membership_id:
+            ministry_id = (
+                self.requirement.occurrence_ministry.ministry_id
+            )
+
+            if self.membership.ministry_id != ministry_id:
+                raise ValidationError(
+                    "O integrante precisa pertencer ao ministério da função."
+                )
+
+    def __str__(self):
+        return (
+            f"{self.membership.user.email} - "
+            f"{self.requirement.function.name}"
+        )

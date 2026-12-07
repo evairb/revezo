@@ -6,6 +6,7 @@ from .models import (
     OccurrenceFunctionRequirement,
     ServiceMinistryConfiguration,
     ServiceFunctionRequirement,
+    OccurrenceAssignment,
 )
 
 
@@ -20,6 +21,9 @@ class IsSystemMasterOrOccurrenceMinistryAdmin(
     def has_scope_permission(self, user, obj):
         if isinstance(obj, OccurrenceMinistry):
             ministry = obj.ministry
+
+        elif isinstance(obj, OccurrenceAssignment):
+            ministry = obj.requirement.occurrence_ministry.ministry
 
         elif isinstance(obj, OccurrenceFunctionRequirement):
             ministry = obj.occurrence_ministry.ministry

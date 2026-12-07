@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { useOccurrenceConfiguration } from "../hooks/useOccurrenceConfiguration";
+import { OccurrenceAssignmentsPanel } from "./OccurrenceAssignmentsPanel";
 
 import type { ServiceOccurrence } from "../types";
 
@@ -274,6 +275,8 @@ const MinistryConfigurationCard = ({
           requirements.map((requirement) => (
             <RequirementRow
               key={requirement.id}
+              occurrenceId={occurrenceId}
+              functionId={requirement.function}
               requirement={requirement}
               functionName={
                 functions.find(
@@ -372,6 +375,8 @@ interface RequirementRowProps {
 }
 
 const RequirementRow = ({
+  occurrenceId,
+  functionId,
   requirement,
   functionName,
   functionIsActive,
@@ -439,6 +444,11 @@ const RequirementRow = ({
           Salvar
         </button>
       </div>
+
+      <OccurrenceAssignmentsPanel
+        requirementId={requirement.id}
+        functionName={functionName}
+      />
     </div>
   );
 };

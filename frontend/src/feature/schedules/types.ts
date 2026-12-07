@@ -129,3 +129,38 @@ export interface ServiceFunctionRequirementPayload {
 export interface ServiceFunctionRequirementUpdatePayload {
   quantity: number;
 }
+
+// ATRIBUIÇÕES DE INTEGRANTES NAS OCORRÊNCIAS
+
+export type OccurrenceAssignmentStatus =
+  | "active"
+  | "replaced"
+  | "cancelled";
+
+export interface OccurrenceAssignment {
+  id: number;
+  requirement: number;
+  membership_id: number;
+  member_name: string;
+  member_email: string;
+  status: OccurrenceAssignmentStatus;
+  created_by_name: string;
+  created_at: string;
+  closed_by_name: string | null;
+  closed_at: string | null;
+  replaced_by: number | null;
+}
+
+export interface OccurrenceAssignmentSummary {
+  requirement: number;
+  quantity: number;
+  filled_count: number;
+  open_slots: number;
+  assignments: OccurrenceAssignment[];
+}
+
+export interface OccurrenceAssignmentCandidate {
+  membership: number;
+  name: string;
+  email: string;
+}

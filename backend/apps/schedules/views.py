@@ -25,6 +25,7 @@ from .models import (
     OccurrenceFunctionRequirement,
     ServiceMinistryConfiguration,
     ServiceFunctionRequirement,
+    OccurrenceAssignment,
 )
 from .serializers import (
     ServiceOccurrenceSerializer,
@@ -34,9 +35,11 @@ from .serializers import (
     ServiceMinistryConfigurationSerializer,
     ServiceFunctionRequirementSerializer,
     ServiceFunctionRequirementUpdateSerializer,
+    OccurrenceAssignmentSerializer,
+    OccurrenceAssignmentCreateSerializer,
 )
-
 from .permissions import IsSystemMasterOrOccurrenceMinistryAdmin
+from django.utils import timezone
 
 
 class ServiceOccurrenceListView(generics.ListAPIView):
@@ -699,3 +702,282 @@ class ServiceFunctionRequirementUpdateView(
     )
     serializer_class = ServiceFunctionRequirementUpdateSerializer
     permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
+
+
+class OccurrenceAssignmentListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_requirement(self, requirement_id):
+        return get_object_or_404(
+            OccurrenceFunctionRequirement.objects.select_related(
+                "occurrence_ministry",
+                "occurrence_ministry__ministry",
+                "occurrence_ministry__occurrence",
+                "function",
+            ),
+            pk=requirement_id,
+        )
+
+    def check_scope(self, user, requirement):
+        permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+        if not user.is_superuser and not permission.has_scope_permission(
+            user,
+            requirement,
+        ):
+            raise PermissionDenied(
+                "Você não tem autorização para administrar esta escala."
+            )
+
+    def get(self, request):
+        requirement_id = request.query_params.get("requirement")
+
+        if not requirement_id:
+            raise ValidationError({
+                "requirement": "Informe o ID da necessidade da função."
+            })
+
+        requirement = self.get_requirement(requirement_id)
+        self.check_scope(request.user, requirement)
+
+        assignments = (
+            OccurrenceAssignment.objects
+            .filter(requirement=requirement)
+            .select_related(
+                "membership",
+                "membership__user",
+                "created_by",
+                "closed_by",
+                "replaced_by",
+            )
+            .order_by("created_at")
+        )
+
+        active_count = assignments.filter(
+            status=OccurrenceAssignment.Status.ACTIVE
+        ).count()
+
+        return Response({
+            "requirement": requirement.id,
+            "quantity": requirement.quantity,
+            "filled_count": active_count,
+            "open_slots": max(
+                requirement.quantity - active_count,
+                0,
+            ),
+            "assignments": OccurrenceAssignmentSerializer(
+                assignments,
+                many=True,
+            ).data,
+        })
+
+    def post(self, request):
+        serializer = OccurrenceAssignmentCreateSerializer(
+            data=request.data
+        )
+        serializer.is_valid(raise_exception=True)
+
+        requirement = serializer.validated_data["requirement"]
+        membership = serializer.validated_data["membership"]
+
+        self.check_scope(request.user, requirement)
+
+        assignment = OccurrenceAssignment.objects.create(
+            requirement=requirement,
+            membership=membership,
+            created_by=request.user,
+        )
+
+        return Response(
+            OccurrenceAssignmentSerializer(assignment).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class OccurrenceAssignmentCandidatesView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        requirement_id = request.query_params.get("requirement")
+
+        if not requirement_id:
+            raise ValidationError({
+                "requirement": "Informe o ID da necessidade da função."
+            })
+
+        requirement = get_object_or_404(
+            OccurrenceFunctionRequirement.objects.select_related(
+                "occurrence_ministry",
+                "occurrence_ministry__ministry",
+                "function",
+            ),
+            pk=requirement_id,
+        )
+
+        permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+        if (
+            not request.user.is_superuser
+            and not permission.has_scope_permission(
+                request.user,
+                requirement,
+            )
+        ):
+            raise PermissionDenied(
+                "Você não tem autorização para consultar os integrantes."
+            )
+
+        ministry = requirement.occurrence_ministry.ministry
+        function = requirement.function
+        if not function.is_active:
+            return Response([])
+
+        memberships = (
+            MinistryMembership.objects
+            .filter(
+                ministry=ministry,
+                is_active=True,
+                user__is_active=True,
+                functions=function,
+            )
+            .exclude(
+                occurrence_assignments__requirement=requirement,
+                occurrence_assignments__status=OccurrenceAssignment.Status.ACTIVE,
+            )
+            .select_related("user")
+            .distinct()
+            .order_by("user__first_name", "user__last_name", "user__email")
+        )
+
+        results = []
+
+        for membership in memberships:
+            user = membership.user
+            full_name = f"{user.first_name} {user.last_name}".strip()
+
+            results.append({
+                "membership": membership.id,
+                "name": full_name or user.email,
+                "email": user.email,
+            })
+
+        return Response(results)
+
+
+class OccurrenceAssignmentReplaceView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            assignment = get_object_or_404(
+                OccurrenceAssignment.objects
+                .select_for_update()
+                .select_related(
+                    "requirement",
+                    "requirement__occurrence_ministry",
+                    "requirement__occurrence_ministry__ministry",
+                ),
+                pk=pk,
+            )
+
+            permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+            if (
+                not request.user.is_superuser
+                and not permission.has_scope_permission(
+                    request.user,
+                    assignment,
+                )
+            ):
+                raise PermissionDenied(
+                    "Você não tem autorização para alterar esta escala."
+                )
+
+            if assignment.status != OccurrenceAssignment.Status.ACTIVE:
+                raise ValidationError({
+                    "detail": (
+                        "Somente atribuições ativas podem ser substituídas."
+                    )
+                })
+
+            # Libera a vaga dentro da transação.
+            assignment.status = OccurrenceAssignment.Status.REPLACED
+            assignment.closed_by = request.user
+            assignment.closed_at = timezone.now()
+
+            assignment.save(update_fields=[
+                "status",
+                "closed_by",
+                "closed_at",
+            ])
+
+            serializer = OccurrenceAssignmentCreateSerializer(
+                data={
+                    "requirement": assignment.requirement_id,
+                    "membership": request.data.get("membership"),
+                }
+            )
+            serializer.is_valid(raise_exception=True)
+
+            replacement = OccurrenceAssignment.objects.create(
+                requirement=assignment.requirement,
+                membership=serializer.validated_data["membership"],
+                created_by=request.user,
+            )
+
+            assignment.replaced_by = replacement
+            assignment.save(update_fields=["replaced_by"])
+
+        return Response({
+            "replaced": OccurrenceAssignmentSerializer(assignment).data,
+            "replacement": OccurrenceAssignmentSerializer(replacement).data,
+        })
+
+
+class OccurrenceAssignmentCancelView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            assignment = get_object_or_404(
+                OccurrenceAssignment.objects
+                .select_for_update()
+                .select_related(
+                    "requirement",
+                    "requirement__occurrence_ministry",
+                    "requirement__occurrence_ministry__ministry",
+                ),
+                pk=pk,
+            )
+
+            permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+            if (
+                not request.user.is_superuser
+                and not permission.has_scope_permission(
+                    request.user,
+                    assignment,
+                )
+            ):
+                raise PermissionDenied(
+                    "Você não tem autorização para alterar esta escala."
+                )
+
+            if assignment.status != OccurrenceAssignment.Status.ACTIVE:
+                raise ValidationError({
+                    "detail": "Somente atribuições ativas podem ser canceladas."
+                })
+
+            assignment.status = OccurrenceAssignment.Status.CANCELLED
+            assignment.closed_by = request.user
+            assignment.closed_at = timezone.now()
+
+            assignment.save(update_fields=[
+                "status",
+                "closed_by",
+                "closed_at",
+            ])
+
+        return Response(
+            OccurrenceAssignmentSerializer(assignment).data
+        )

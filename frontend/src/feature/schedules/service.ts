@@ -16,6 +16,9 @@ import type {
   ServiceFunctionRequirement,
   ServiceFunctionRequirementPayload,
   ServiceFunctionRequirementUpdatePayload,
+  OccurrenceAssignment,
+  OccurrenceAssignmentSummary,
+  OccurrenceAssignmentCandidate,
 } from "./types";
 
 // PRÉVIA E GERAÇÃO MENSAL
@@ -203,6 +206,75 @@ export const updateServiceFunctionRequirement = async (
   const response = await api.patch<ServiceFunctionRequirement>(
     `/schedules/service-function-requirements/${requirementId}/`,
     data,
+  );
+
+  return response.data;
+};
+
+// ATRIBUIÇÕES DE INTEGRANTES NAS OCORRÊNCIAS
+
+export const getOccurrenceAssignments = async (
+  requirementId: number,
+): Promise<OccurrenceAssignmentSummary> => {
+  const response = await api.get<OccurrenceAssignmentSummary>(
+    "/schedules/assignments/",
+    {
+      params: {
+        requirement: requirementId,
+      },
+    },
+  );
+
+  return response.data;
+};
+
+export const getOccurrenceAssignmentCandidates = async (
+  requirementId: number,
+): Promise<OccurrenceAssignmentCandidate[]> => {
+  const response = await api.get<OccurrenceAssignmentCandidate[]>(
+    "/schedules/assignment-candidates/",
+    {
+      params: {
+        requirement: requirementId,
+      },
+    },
+  );
+
+  return response.data;
+};
+
+export const createOccurrenceAssignment = async (
+  requirementId: number,
+  membershipId: number,
+): Promise<OccurrenceAssignment> => {
+  const response = await api.post<OccurrenceAssignment>(
+    "/schedules/assignments/",
+    {
+      requirement: requirementId,
+      membership: membershipId,
+    },
+  );
+
+  return response.data;
+};
+
+export const replaceOccurrenceAssignment = async (
+  assignmentId: number,
+  membershipId: number,
+): Promise<void> => {
+  await api.post(
+    `/schedules/assignments/${assignmentId}/replace/`,
+    {
+      membership: membershipId,
+    },
+  );
+};
+
+export const cancelOccurrenceAssignment = async (
+  assignmentId: number,
+): Promise<OccurrenceAssignment> => {
+  const response = await api.post<OccurrenceAssignment>(
+    `/schedules/assignments/${assignmentId}/cancel/`,
   );
 
   return response.data;

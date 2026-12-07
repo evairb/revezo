@@ -10,6 +10,10 @@ from .views import (
     ServiceMinistryConfigurationListCreateView,
     ServiceFunctionRequirementListCreateView,
     ServiceFunctionRequirementUpdateView,
+    OccurrenceAssignmentListCreateView,
+    OccurrenceAssignmentCandidatesView,
+    OccurrenceAssignmentReplaceView,
+    OccurrenceAssignmentCancelView,
 )
 
 
@@ -58,5 +62,25 @@ urlpatterns = [
         "service-function-requirements/<int:pk>/",
         ServiceFunctionRequirementUpdateView.as_view(),
         name="service-function-requirement-update",
+    ),
+    path(
+        "assignments/",
+        OccurrenceAssignmentListCreateView.as_view(),
+        name="occurrence-assignment-list-create",
+    ),
+    path(
+        "assignment-candidates/",
+        OccurrenceAssignmentCandidatesView.as_view(),
+        name="occurrence-assignment-candidates",
+    ),
+    path(
+        "assignments/<int:pk>/replace/",
+        OccurrenceAssignmentReplaceView.as_view(),
+        name="occurrence-assignment-replace",
+    ),
+    path(
+        "assignments/<int:pk>/cancel/",
+        OccurrenceAssignmentCancelView.as_view(),
+        name="occurrence-assignment-cancel",
     ),
 ]

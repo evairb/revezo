@@ -6,7 +6,9 @@ from .models import (
     OccurrenceFunctionRequirement,
     ServiceMinistryConfiguration,
     ServiceFunctionRequirement,
+    OccurrenceAssignment,
 )
+from apps.ministries.models import MinistryMembership
 
 
 class ServiceOccurrenceSerializer(serializers.ModelSerializer):
@@ -123,6 +125,19 @@ class OccurrenceFunctionRequirementUpdateSerializer(serializers.ModelSerializer)
         fields = ["id", "quantity"]
         read_only_fields = ["id"]
 
+    def validate_quantity(self, value):
+        active_assignments = self.instance.assignments.filter(
+            status=OccurrenceAssignment.Status.ACTIVE
+        ).count()
+
+        if value < active_assignments:
+            raise serializers.ValidationError(
+                "A quantidade necessária não pode ser menor "
+                "que o número de integrantes já atribuídos."
+            )
+
+        return value
+
 
 class ServiceMinistryConfigurationSerializer(serializers.ModelSerializer):
     class Meta:
@@ -215,3 +230,144 @@ class ServiceFunctionRequirementUpdateSerializer(serializers.ModelSerializer):
         model = ServiceFunctionRequirement
         fields = ["id", "quantity"]
         read_only_fields = ["id"]
+
+
+class OccurrenceAssignmentSerializer(serializers.ModelSerializer):
+    membership_id = serializers.IntegerField(
+        source="membership.id",
+        read_only=True,
+    )
+
+    member_name = serializers.SerializerMethodField()
+    member_email = serializers.CharField(
+        source="membership.user.email",
+        read_only=True,
+    )
+
+    created_by_name = serializers.CharField(
+        source="created_by.email",
+        read_only=True,
+    )
+
+    closed_by_name = serializers.CharField(
+        source="closed_by.email",
+        read_only=True,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = OccurrenceAssignment
+        fields = [
+            "id",
+            "requirement",
+            "membership_id",
+            "member_name",
+            "member_email",
+            "status",
+            "created_by_name",
+            "created_at",
+            "closed_by_name",
+            "closed_at",
+            "replaced_by",
+        ]
+        read_only_fields = fields
+
+    def get_member_name(self, obj):
+        user = obj.membership.user
+        full_name = f"{user.first_name} {user.last_name}".strip()
+        return full_name or user.email
+
+
+class OccurrenceAssignmentCreateSerializer(serializers.Serializer):
+    requirement = serializers.PrimaryKeyRelatedField(
+        queryset=OccurrenceFunctionRequirement.objects.select_related(
+            "occurrence_ministry",
+            "occurrence_ministry__ministry",
+            "function",
+        )
+    )
+
+    membership = serializers.PrimaryKeyRelatedField(
+        queryset=MinistryMembership.objects.select_related(
+            "ministry",
+            "user",
+        )
+    )
+
+    def validate(self, attrs):
+        requirement = attrs["requirement"]
+        membership = attrs["membership"]
+
+        ministry = requirement.occurrence_ministry.ministry
+        function = requirement.function
+
+        if membership.ministry_id != ministry.id:
+            raise serializers.ValidationError({
+                "membership": (
+                    "O integrante não pertence ao ministério desta função."
+                )
+            })
+
+        if not membership.is_active:
+            raise serializers.ValidationError({
+                "membership": (
+                    "Não é possível escalar um integrante com vínculo inativo."
+                )
+            })
+
+        if not membership.user.is_active:
+            raise serializers.ValidationError({
+                "membership": (
+                    "A conta deste integrante está inativa."
+                )
+            })
+
+        if not function.is_active:
+            raise serializers.ValidationError({
+                "requirement": (
+                    "Não é possível atribuir pessoas a uma função desativada."
+                )
+            })
+
+        if not membership.functions.filter(pk=function.pk).exists():
+            raise serializers.ValidationError({
+                "membership": (
+                    "O integrante não possui esta função em seu cadastro."
+                )
+            })
+
+        already_assigned = OccurrenceAssignment.objects.filter(
+            requirement=requirement,
+            membership=membership,
+            status=OccurrenceAssignment.Status.ACTIVE,
+        ).exists()
+
+        if already_assigned:
+            raise serializers.ValidationError({
+                "membership": (
+                    "Este integrante já está atribuído a esta função."
+                )
+            })
+
+        active_count = OccurrenceAssignment.objects.filter(
+            requirement=requirement,
+            status=OccurrenceAssignment.Status.ACTIVE,
+        ).count()
+
+        if active_count >= requirement.quantity:
+            raise serializers.ValidationError({
+                "requirement": (
+                    "Todas as vagas desta função já estão preenchidas."
+                )
+            })
+
+        return attrs
+
+
+class OccurrenceAssignmentReplacementSerializer(serializers.Serializer):
+    membership = serializers.PrimaryKeyRelatedField(
+        queryset=MinistryMembership.objects.select_related(
+            "ministry",
+            "user",
+        )
+    )
