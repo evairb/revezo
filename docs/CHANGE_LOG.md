@@ -8,6 +8,18 @@ O formato segue uma organização inspirada no [Keep a Changelog](https://keepac
 
 ## [Em desenvolvimento]
 
+### Decisões de negócio
+
+Aprovação da obrigatoriedade de conta de usuário para toda pessoa cadastrada como integrante de uma igreja.
+
+Definição de que o cadastro de integrantes deverá permitir vincular uma conta existente ou criar uma nova conta.
+
+Substituição da regra anterior que permitia integrantes sem conta.
+
+Confirmação de que integrantes escalados deverão ter acesso às próprias escalas e à gestão de suas indisponibilidades.
+
+Observação: estas são decisões aprovadas. A revisão e adequação técnica dos fluxos existentes ainda estão pendentes.
+
 ### Adicionado
 
 #### Gerenciamento de membros da igreja

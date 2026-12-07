@@ -127,22 +127,30 @@ Membros comuns não podem gerenciar o cadastro de funções.
 
 ## 4. Cadastro de membros e acesso ao sistema
 
-O cadastro de uma pessoa será único dentro da igreja.
+O cadastro de integrantes de uma igreja deverá estar obrigatoriamente vinculado a uma conta de usuário do Revezo.
 
 Regras aprovadas:
 
--   Uma pessoa não poderá possuir cadastros duplicados na mesma igreja.
--   Um membro poderá participar de vários ministérios.
--   Um membro poderá exercer funções diferentes em cada ministério.
--   Um vínculo ministerial poderá ser encerrado sem excluir o cadastro
-    da pessoa.
--   Os dados pessoais serão independentes dos vínculos ministeriais.
--   Um membro poderá existir sem possuir usuário e senha.
--   O acesso ao sistema será opcional e poderá ser concedido
-    posteriormente.
+- Toda pessoa cadastrada como integrante de uma igreja deverá possuir uma conta no Revezo.
+- Não será permitido manter integrantes de uma igreja sem vínculo com uma conta de usuário.
+- Cada pessoa deverá possuir uma única conta global no Revezo.
+- A mesma conta poderá participar de diferentes igrejas.
+- Uma pessoa não poderá possuir cadastros duplicados na mesma igreja.
+- O cadastro de um integrante deverá permitir vincular uma conta que já exista ou criar uma nova conta para a pessoa.
+- Antes de criar uma nova conta, o sistema deverá verificar se já existe uma conta correspondente, evitando duplicidade.
+- Um membro poderá participar de vários ministérios da mesma igreja.
+- Um membro poderá exercer funções diferentes em cada ministério.
+- Um vínculo ministerial poderá ser encerrado sem excluir o cadastro da pessoa nem sua conta.
+- A conta de usuário será a identidade utilizada para autenticação, acesso às escalas e gerenciamento da disponibilidade.
+- Todo integrante escalado deverá conseguir visualizar suas próprias participações e escalas.
+- Todo integrante deverá conseguir informar e atualizar suas indisponibilidades.
+- O sistema deverá permitir que o integrante acompanhe as alterações relacionadas às suas escalas, conforme as regras de publicação e histórico que serão detalhadas posteriormente.
+- Somente integrantes com vínculo ativo no ministério poderão ser selecionados para novas atribuições daquele ministério.
+- A desativação de um vínculo ministerial deverá preservar o histórico de participações anteriores.
 
-A arquitetura deverá separar o cadastro da pessoa da conta de
-autenticação.
+A conta de usuário é global, enquanto os vínculos com igrejas e ministérios determinam a participação e as permissões da pessoa em cada instituição.
+
+A estrutura de cadastro de integrantes deverá utilizar o vínculo com a conta de usuário, evitando manter uma entidade independente de pessoa apenas para permitir a participação nas escalas.
 
 ## 5. Ministérios
 
@@ -342,7 +350,7 @@ ainda serão definidas.
 
 A implementação deverá respeitar os seguintes princípios:
 
--   Separar cadastro de membro e autenticação de usuário.
+-   Manter uma conta global de usuário para cada pessoa cadastrada como integrante de uma igreja, separando a identidade de autenticação dos vínculos institucionais e ministeriais.
 -   Utilizar relacionamentos que permitam múltiplos ministérios por
     membro.
 -   Manter permissões administrativas por escopo.

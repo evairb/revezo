@@ -142,6 +142,21 @@ técnica, sem criar estruturas paralelas desnecessárias.
     Devem decorrer dos vínculos e responsabilidades no respectivo
     escopo.
 
+#### 4.1.1. Obrigatoriedade de conta para integrantes de igrejas
+
+Decisão aprovada em 07/12/2026:
+
+- Toda pessoa cadastrada como integrante de uma igreja deverá possuir uma conta no Revezo.
+- Não será permitido cadastrar integrantes de igreja sem vínculo com uma conta de usuário.
+- O cadastro deverá permitir vincular uma conta existente ou criar uma nova conta.
+- A mesma pessoa deverá possuir uma única conta global, reutilizável em diferentes igrejas.
+- Integrantes com vínculo ministerial ativo poderão ser considerados na distribuição de escalas daquele ministério.
+- Todo integrante escalado deverá conseguir consultar suas escalas e gerenciar suas indisponibilidades.
+- A estrutura atual de vínculos associados ao usuário deverá ser avaliada antes de qualquer alteração de modelagem.
+- A regra anterior que permitia integrantes sem conta está expressamente substituída por esta decisão.
+
+Esta decisão altera a regra de negócio, mas não significa que o fluxo técnico de cadastro, convite ou criação de contas já esteja integralmente implementado ou validado.
+
 ### 4.2. Autenticação
 
 -   O e-mail é o identificador de autenticação.
@@ -950,9 +965,9 @@ Preferir:
                                                   local e Admin
                                                   registrados
 
-  Accounts/backend        Implementado            Usuário customizado,
-                                                  cadastro público e
-                                                  autenticação JWT
+Accounts/backend          Implementado            Usuário customizado, 
+                                                  cadastro e autenticação JWT.
+                                                  Revisar integração com cadastro de integrantes.
 
   Autenticação frontend   Implementada e testada  Login, logout,
                           manualmente             renovação e rotas
@@ -960,7 +975,7 @@ Preferir:
 
   Core                    Concluído inicialmente  `IsSystemMaster`
 
-  Churches                Concluído               Modelos, API e vínculos
+  Churches                Concluído               Modelos, API e vínculos de usuários com igrejas.
 
   Testes de Churches      19 testes aprovados     Resultado registrado no
                                                   contexto de 11/11/2026
@@ -975,18 +990,17 @@ Preferir:
   Ministérios                                     confirmar um novo build
                                                   após alterações futuras
 
-  Services/Cultos         Regras definidas;       Próxima funcionalidade
-                          implementação pendente  
+  Services/Cultos         Implementado	          Cadastro, edição, desativação,
+                                                  reativação, duplicação e configuração padrão.
 
   Occurrences             Modelagem definitiva    Depende da arquitetura
                           pendente                de Escalas
 
-  Schedules               Ainda não implementado  Consultar Contexto
-                          no estado registrado    Central antes de
-                                                  definir regras
+  Schedules               Parcialmente            Ocorrências mensais, configuração de ministérios
+                          implementado            e funções por ocorrência e configuração padrão dos cultos. 
+                                                  Distribuição de pessoas ainda pendente.
 
-  Disponibilidades        Pendente                Consultar Contexto
-                                                  Central
+  Disponibilidades        Pendente                Regras detalhadas e implementação ainda pendentes.
 
   Notifications           Ainda não iniciado no   Regras não consolidadas
                           estado registrado       aqui
@@ -1001,25 +1015,19 @@ alterações.
 
 ## 18. Pendências técnicas conhecidas
 
-1.  Iniciar a implementação de Cultos, começando pela análise do código
-    existente.
-2.  Revisar o módulo de Ministérios como referência de padrões de
-    models, serializers, views, permissões, serviços e interface.
-3.  Revisar `churches` e a forma atual de resolver a igreja ativa.
-4.  Consultar o Contexto Central para regras de Escalas e
-    disponibilidades.
-5.  Definir a modelagem de Culto sem antecipar a modelagem definitiva de
-    Ocorrência/Scale.
-6.  Implementar testes das regras de Cultos.
-7.  Implementar a listagem e o gerenciamento no frontend.
-8.  Implementar a pré-visualização mensal sem persistência.
-9.  Integrar confirmação das ocorrências após definição da arquitetura
-    de Escalas.
-10. Confirmar no código o estado do cadastro de usuário no Django Admin.
-11. Confirmar no código a exibição do nome completo no Header.
-12. Revisar testes automatizados de cookies, CSRF e renovação de sessão.
-13. Revisar configurações de segurança e variáveis de ambiente antes da
-    produção.
+1. Revisar o fluxo atual de cadastro de integrantes de igrejas e sua integração com contas de usuário.
+2. Garantir que todo integrante cadastrado possua uma conta no Revezo, conforme a decisão aprovada em 07/12/2026.
+3. Verificar como o sistema identifica contas existentes e evita duplicidade ao cadastrar integrantes.
+4. Revisar os modelos e relacionamentos atuais de Accounts, Churches e Ministries antes de propor alterações.
+5. Definir e implementar a distribuição de pessoas nas escalas, considerando as regras já aprovadas.
+6. Definir as regras detalhadas de disponibilidade.
+7. Implementar a revisão administrativa e a publicação das escalas.
+8. Implementar a área do integrante para consulta de escalas e gerenciamento de indisponibilidades.
+9. Definir e implementar confirmações de participação.
+10. Definir e implementar solicitações de troca e substituição.
+11. Implementar histórico e auditoria das alterações relevantes.
+12. Revisar testes automatizados e cobertura das regras de negócio.
+13. Revisar configurações de segurança e variáveis de ambiente antes da produção.
 14. Preparar e testar compatibilidade com PostgreSQL.
 
 ## 19. Questões explicitamente adiadas ou que exigem confirmação
@@ -1080,99 +1088,62 @@ permissões.
 
 ## 20. INSTRUÇÕES PARA O PRÓXIMO CHAT
 
-O próximo chat deve continuar o desenvolvimento do Revezo a partir do
-módulo **Cultos**.
+O próximo desenvolvimento deverá continuar pelo fluxo de cadastro de integrantes e pela distribuição de pessoas nas escalas.
 
-### 20.1. Estado atual exato
+### 20.1. Estado atual
 
--   A fundação técnica do Revezo está implementada.
--   Autenticação backend e integração básica com React foram
-    implementadas e testadas manualmente.
--   Igrejas e vínculos estão implementados.
--   Os 19 testes de `apps.churches` foram registrados como aprovados.
--   Ministérios está concluído no backend e frontend.
--   O usuário confirmou o build frontend após a conclusão de
-    Ministérios.
--   As regras de negócio de Cultos estão definidas e aprovadas no
-    documento específico recebido em 27/11/2026.
--   A implementação técnica de Cultos ainda está pendente.
--   A modelagem definitiva de Ocorrências e sua relação com Escalas deve
-    aguardar a revisão do módulo de Escalas.
+- A fundação técnica, autenticação, igrejas e ministérios estão implementados.
+- O módulo de Cultos está implementado.
+- A geração mensal de ocorrências está implementada.
+- A configuração padrão dos cultos está implementada.
+- A configuração de ministérios e funções por ocorrência está implementada.
+- A distribuição automática ou assistida de pessoas nas escalas ainda não foi concluída.
+- A disponibilidade dos integrantes ainda precisa ser definida e implementada.
+- Revisão, publicação, confirmações e trocas ainda estão pendentes.
 
-### 20.2. Primeira ação obrigatória
+### 20.2. Nova regra obrigatória
 
-Antes de escrever código:
+Em 07/12/2026 foi aprovada a obrigatoriedade de conta de usuário para toda pessoa cadastrada como integrante de uma igreja.
 
-1.  Solicitar ou consultar `docs/CONTEXTO_CENTRAL.md`.
-2.  Solicitar os arquivos atuais do backend, especialmente:
-    -   `backend/apps/services/`
-    -   `backend/apps/churches/models.py`
-    -   arquivos de permissões relevantes em
-        `backend/apps/core/permissions/`
-    -   models, serializers, views, URLs e testes de
-        `backend/apps/ministries/`
-3.  Consultar a estrutura real do frontend, especialmente:
-    -   `frontend/src/feature/ministries/`
-    -   a página inicial atual de Cultos, se existir
-    -   rotas, navegação e componentes compartilhados.
-4.  Revisar o padrão real de implementação de Ministérios e como a
-    igreja ativa e as permissões são resolvidas.
-5.  Consultar as regras de Escalas já existentes no Contexto Central.
-6.  Comparar os arquivos reais com este documento e registrar
-    divergências, sem sobrescrever automaticamente o código ou as
-    regras.
+A regra anterior que permitia integrantes sem conta foi substituída.
 
-Não presumir que arquivos existem só porque aparecem na estrutura
-planejada.
+Antes de implementar a distribuição:
 
-### 20.3. Sequência recomendada para Cultos
+1. Consultar o Contexto Central atualizado.
+2. Revisar os modelos atuais de Accounts, Churches e Ministries.
+3. Revisar o fluxo de cadastro e vinculação de integrantes.
+4. Verificar se o sistema já permite criar uma conta ou vincular uma conta existente no cadastro de integrantes.
+5. Identificar eventuais divergências entre a regra aprovada e a implementação atual.
+6. Apresentar a proposta de correção do cadastro, se necessária.
 
-Após a análise e sem avançar além do que foi aprovado:
+### 20.3. Próxima funcionalidade: distribuição de pessoas nas escalas
 
-1.  Apresentar uma proposta de modelagem do cadastro permanente de
-    Culto.
-2.  Explicar quais campos e validações correspondem às regras aprovadas.
-3.  Separar claramente o cadastro do culto da entidade Ocorrência.
-4.  Evitar fechar relacionamentos e constraints de Ocorrência/Scale
-    antes da revisão da arquitetura de Escalas.
-5.  Aguardar aprovação do usuário para decisões arquiteturais
-    relevantes.
-6.  Implementar models e migrações não destrutivas.
-7.  Implementar serializers e validações.
-8.  Implementar permissões e endpoints com isolamento por igreja.
-9.  Criar e executar testes automatizados.
-10. Implementar listagem e gerenciamento no React, seguindo o padrão de
-    Ministérios.
-11. Implementar duplicação, ativação e desativação.
-12. Implementar pré-visualização mensal temporária.
-13. Somente após compatibilização com Escalas, implementar confirmação e
-    persistência de ocorrências.
-14. Testar snapshots históricos, isolamento entre igrejas e preservação
-    de ocorrências/escalas.
+Depois da revisão do cadastro:
 
-A ordem poderá ser ajustada por justificativa técnica, mas não deve
-contrariar as regras aprovadas.
+1. Revisar os modelos, serializers, views, permissões e serviços atuais de Schedules.
+2. Revisar a estrutura das ocorrências e dos requisitos de funções.
+3. Identificar como os integrantes e suas funções ministeriais podem ser consultados.
+4. Apresentar a arquitetura proposta para a distribuição.
+5. Separar regras já aprovadas de decisões que ainda precisam de confirmação.
+6. Implementar a funcionalidade em entregas completas, com backend, frontend e testes necessários.
 
-### 20.4. Regras de conduta para o próximo chat
+A distribuição deverá considerar disponibilidade, funções habilitadas e histórico de participações, respeitando as permissões e os vínculos ativos.
 
--   Não reiniciar o projeto.
--   Não recriar funcionalidades concluídas.
--   Não assumir que o estado do código é idêntico ao documento:
-    inspecionar antes.
--   Não inventar regras de negócio.
--   Não transformar sugestões em decisões aprovadas.
--   Não implementar uma arquitetura paralela à de Ministérios sem
-    justificativa.
--   Não realizar exclusões físicas de cultos pela interface.
--   Não converter horários locais para UTC nesta funcionalidade.
--   Não definir antecipadamente constraints de Ocorrência/Scale.
--   Não permitir que administradores de ministério administrem cadastros
-    de Cultos.
--   Validar permissões no backend, não apenas no frontend.
--   Preservar dados históricos.
--   Fornecer arquivos completos quando solicitar substituição.
--   Informar caminhos e comandos PowerShell.
--   Testar cada etapa e aguardar confirmação antes de avançar.
+Não presumir regras de equilíbrio, prioridade, intervalo mínimo entre escalas ou outros critérios ainda não aprovados.
+
+### 20.4. Regras de continuidade
+
+- Não reiniciar funcionalidades concluídas.
+- Não presumir que a documentação representa exatamente o código atual.
+- Consultar a versão atual da branch main antes de propor alterações.
+- Não escrever ou alterar arquivos remotamente no GitHub.
+- Entregar conjuntos completos de alterações por funcionalidade.
+- Não apresentar arquivos isolados quando a implementação depender de outros arquivos.
+- Validar permissões e integridade no backend.
+- Preservar dados históricos.
+- Não transformar sugestões técnicas em decisões de negócio sem aprovação.
+- Informar os caminhos dos arquivos e comandos PowerShell.
+- Aguardar o teste do usuário antes de avançar para a próxima entrega.
 
 ### 20.5. Mensagem de retomada sugerida
 
