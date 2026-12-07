@@ -281,71 +281,46 @@ export const ServicesPage = () => {
           </div>
         ) : (
           <div className="divide-y divide-border">
+
             {services.map((service) => (
-              <div
-                key={service.id}
-                className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-semibold text-foreground">
-                      {service.name}
-                    </h3>
+              <div key={service.id}>
+                <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold text-foreground">
+                        {service.name}
+                      </h3>
 
-                    <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                      {service.service_type === "fixed"
-                        ? "Fixo"
-                        : "Especial"}
-                    </span>
-
-                    {!service.is_active && (
-                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
-                        Inativo
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                        {service.service_type === "fixed" ? "Fixo" : "Especial"}
                       </span>
+
+                      {!service.is_active && (
+                        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+                          Inativo
+                        </span>
+                      )}
+                    </div>
+
+                    {service.description && (
+                      <p className="text-sm text-muted">
+                        {service.description}
+                      </p>
                     )}
+
+                    <div className="flex flex-wrap gap-4 text-sm text-muted">
+                      <span className="inline-flex items-center gap-2">
+                        <CalendarDays size={16} />
+                        {getSchedule(service)}
+                      </span>
+
+                      <span className="inline-flex items-center gap-2">
+                        <Clock size={16} />
+                        {formatTime(service.time)}
+                      </span>
+                    </div>
                   </div>
 
-                  {service.description && (
-                    <p className="text-sm text-muted">
-                      {service.description}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-4 text-sm text-muted">
-                    <span className="inline-flex items-center gap-2">
-                      <CalendarDays size={16} />
-                      {getSchedule(service)}
-                    </span>
-
-                    <span className="inline-flex items-center gap-2">
-                      <Clock size={16} />
-                      {formatTime(service.time)}
-                    </span>
-                  </div>
-                </div>
-                {canManageConfigurations && (
-                  <div className="flex items-center">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedServiceConfiguration(
-                          selectedServiceConfiguration?.id === service.id
-                            ? null
-                            : service,
-                        )
-                      }
-                      className={`rounded-lg border border-border p-2 transition hover:bg-surface hover:text-foreground ${selectedServiceConfiguration?.id === service.id
-                          ? "bg-primary/10 text-primary"
-                          : "text-muted"
-                        }`}
-                      title="Configurar padrão do culto"
-                    >
-                      <Settings2 size={18} />
-                    </button>
-                  </div>
-                )}
-
-                {canManageServices && (
                   <div className="flex items-center gap-2">
                     {canManageConfigurations && (
                       <button
@@ -358,65 +333,77 @@ export const ServicesPage = () => {
                           )
                         }
                         className={`rounded-lg border border-border p-2 transition hover:bg-surface hover:text-foreground ${selectedServiceConfiguration?.id === service.id
-                          ? "bg-primary/10 text-primary"
-                          : "text-muted"
+                            ? "bg-primary/10 text-primary"
+                            : "text-muted"
                           }`}
-                        title="Configurar padrão do culto"
+                        title={
+                          selectedServiceConfiguration?.id === service.id
+                            ? "Fechar configuração"
+                            : "Configurar padrão do culto"
+                        }
                       >
                         <Settings2 size={18} />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(service)}
-                      className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground"
-                      title="Editar culto"
-                    >
-                      <Pencil size={18} />
-                    </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setServiceToDuplicate(service)}
-                      className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground"
-                      title="Duplicar culto"
-                    >
-                      <Copy size={18} />
-                    </button>
+                    {canManageServices && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(service)}
+                          className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground"
+                          title="Editar culto"
+                        >
+                          <Pencil size={18} />
+                        </button>
 
-                    <button
-                      type="button"
-                      disabled={
-                        isSaving || statusLoading === service.id
-                      }
-                      onClick={() => handleStatusChange(service)}
-                      title={
-                        service.is_active
-                          ? "Desativar culto"
-                          : "Reativar culto"
-                      }
-                      className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground disabled:opacity-50"
-                    >
-                      {statusLoading === service.id ? (
-                        <Loader2 size={18} className="animate-spin" />
-                      ) : (
-                        <Power size={18} />
-                      )}
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => setServiceToDuplicate(service)}
+                          className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground"
+                          title="Duplicar culto"
+                        >
+                          <Copy size={18} />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isSaving || statusLoading === service.id}
+                          onClick={() => handleStatusChange(service)}
+                          title={
+                            service.is_active
+                              ? "Desativar culto"
+                              : "Reativar culto"
+                          }
+                          className="rounded-lg border border-border p-2 text-muted transition hover:bg-surface hover:text-foreground disabled:opacity-50"
+                        >
+                          {statusLoading === service.id ? (
+                            <Loader2 size={18} className="animate-spin" />
+                          ) : (
+                            <Power size={18} />
+                          )}
+                        </button>
+                      </>
+                    )}
                   </div>
-                )}
+                </div>
+
+                {selectedServiceConfiguration?.id === service.id &&
+                  canManageConfigurations && (
+                    <div className="px-5 pb-5">
+                      <ServiceConfigurationPanel
+                        serviceId={service.id}
+                        serviceName={service.name}
+                        availableMinistries={availableMinistries}
+                      />
+                    </div>
+                  )}
               </div>
             ))}
+
           </div>
         )}
       </div>
-      {selectedServiceConfiguration && canManageConfigurations && (
-        <ServiceConfigurationPanel
-          serviceId={selectedServiceConfiguration.id}
-          serviceName={selectedServiceConfiguration.name}
-          availableMinistries={availableMinistries}
-        />
-      )}
 
       {modalOpen && (
         <ServiceFormModal
