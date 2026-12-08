@@ -112,19 +112,30 @@ export const getOccurrenceFunctionRequirements = async (
   occurrenceId: number,
   ministryId?: number,
 ): Promise<OccurrenceFunctionRequirement[]> => {
-  const response = await api.get<
-    PaginatedResponse<OccurrenceFunctionRequirement>
-  >(
-    "/schedules/function-requirements/",
-    {
-      params: {
-        occurrence: occurrenceId,
-        ...(ministryId && { ministry: ministryId }),
-      },
-    },
-  );
+  const requirements: OccurrenceFunctionRequirement[] = [];
+  let page = 1;
+  let hasNextPage = true;
 
-  return response.data.results;
+  while (hasNextPage) {
+    const response = await api.get<
+      PaginatedResponse<OccurrenceFunctionRequirement>
+    >(
+      "/schedules/function-requirements/",
+      {
+        params: {
+          occurrence: occurrenceId,
+          ...(ministryId && { ministry: ministryId }),
+          page,
+        },
+      },
+    );
+
+    requirements.push(...response.data.results);
+    hasNextPage = Boolean(response.data.next);
+    page += 1;
+  }
+
+  return requirements;
 };
 
 export const createOccurrenceFunctionRequirement = async (

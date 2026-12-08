@@ -134,3 +134,31 @@ export const updateMinistryMembership = async (
 
   return response.data;
 };
+
+export const getAllMinistryFunctions = async (
+  ministryId: number,
+  status?: "active" | "inactive",
+): Promise<MinistryFunction[]> => {
+  const functions: MinistryFunction[] = [];
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const response = await api.get<PaginatedResponse<MinistryFunction>>(
+      "/ministries/functions/",
+      {
+        params: {
+          ministry: ministryId,
+          ...(status && { status }),
+          page,
+        },
+      },
+    );
+
+    functions.push(...response.data.results);
+    hasNextPage = Boolean(response.data.next);
+    page += 1;
+  }
+
+  return functions;
+};

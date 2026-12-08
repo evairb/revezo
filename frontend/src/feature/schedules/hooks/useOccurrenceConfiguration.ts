@@ -9,7 +9,7 @@ import {
   updateOccurrenceFunctionRequirement,
 } from "../service";
 
-import { getMinistryFunctions } from "../../ministries/service";
+import { getAllMinistryFunctions } from "../../ministries/service";
 
 import type {
   OccurrenceMinistry,
@@ -45,19 +45,18 @@ export const useOccurrenceConfiguration = () => {
 
         const data = await Promise.all(
           participations.map(async (participation) => {
-            const [requirements, functionsResponse] =
-              await Promise.all([
-                getOccurrenceFunctionRequirements(
-                  occurrenceId,
-                  participation.ministry,
-                ),
-                getMinistryFunctions(participation.ministry),
-              ]);
+            const [requirements, functions] = await Promise.all([
+              getOccurrenceFunctionRequirements(
+                occurrenceId,
+                participation.ministry,
+              ),
+              getAllMinistryFunctions(participation.ministry),
+            ]);
 
             return {
               participation,
               requirements,
-              functions: functionsResponse.results,
+              functions,
             };
           }),
         );

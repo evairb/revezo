@@ -39,8 +39,6 @@ export const OccurrenceConfigurationPanel = ({
     error,
     loadConfiguration,
     addMinistry,
-    addRequirement,
-    updateRequirement,
   } = useOccurrenceConfiguration();
 
   const [selectedMinistry, setSelectedMinistry] = useState("");
@@ -272,14 +270,14 @@ export const OccurrenceConfigurationPanel = ({
 
       {selectedConfiguration && (
         <OccurrenceMinistryModal
-          open
+          open={Boolean(selectedConfiguration)}
           occurrence={occurrence}
           configuration={selectedConfiguration}
-          ministryName={getMinistryName(selectedConfiguration.participation.ministry)}
+          ministryName={getMinistryName(
+            selectedConfiguration.participation.ministry,
+          )}
           saving={saving}
           onClose={() => setSelectedMinistryId(null)}
-          onAddRequirement={addRequirement}
-          onUpdateRequirement={updateRequirement}
           onAssignmentsUpdated={refreshSummaries}
         />
       )}
