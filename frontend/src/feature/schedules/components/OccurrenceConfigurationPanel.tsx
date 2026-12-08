@@ -1,16 +1,22 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Plus,
-  Save,
+  Users,
   Loader2,
   Settings2,
 } from "lucide-react";
 
 import { useOccurrenceConfiguration } from "../hooks/useOccurrenceConfiguration";
-import { OccurrenceAssignmentsPanel } from "./OccurrenceAssignmentsPanel";
+import { getOccurrenceAssignments } from "../service";
+import { OccurrenceMinistryModal } from "./OccurrenceMinistryModal";
 
-import type { ServiceOccurrence } from "../types";
+import type {
+  ServiceOccurrence,
+  OccurrenceAssignmentSummary,
+} from "../types";
+
+import type { OccurrenceMinistryConfiguration } from "../hooks/useOccurrenceConfiguration";
 
 interface MinistryOption {
   id: number;
@@ -38,10 +44,48 @@ export const OccurrenceConfigurationPanel = ({
   } = useOccurrenceConfiguration();
 
   const [selectedMinistry, setSelectedMinistry] = useState("");
+  const [selectedMinistryId, setSelectedMinistryId] = useState<number | null>(null);
+  const [summaries, setSummaries] = useState<
+    Record<number, OccurrenceAssignmentSummary>
+  >({});
 
   useEffect(() => {
     void loadConfiguration(occurrence.id);
   }, [occurrence.id, loadConfiguration]);
+
+  const refreshSummaries = useCallback(async () => {
+    const requirements = configurations.flatMap(
+      (configuration) => configuration.requirements,
+    );
+
+    if (requirements.length === 0) {
+      setSummaries({});
+      return;
+    }
+
+    const results = await Promise.all(
+      requirements.map(async (requirement) => {
+        try {
+          const summary = await getOccurrenceAssignments(requirement.id);
+          return [requirement.id, summary] as const;
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    const next: Record<number, OccurrenceAssignmentSummary> = {};
+
+    results.forEach((result) => {
+      if (result) next[result[0]] = result[1];
+    });
+
+    setSummaries(next);
+  }, [configurations]);
+
+  useEffect(() => {
+    void refreshSummaries();
+  }, [refreshSummaries]);
 
   const configuredMinistryIds = configurations.map(
     (item) => item.participation.ministry,
@@ -59,396 +103,186 @@ export const OccurrenceConfigurationPanel = ({
       Number(selectedMinistry),
     );
 
-    if (success) {
-      setSelectedMinistry("");
-    }
+    if (success) setSelectedMinistry("");
+  };
+
+  const selectedConfiguration: OccurrenceMinistryConfiguration | undefined =
+    configurations.find(
+      (item) => item.participation.ministry === selectedMinistryId,
+    );
+
+  const getMinistryName = (ministryId: number) =>
+    availableMinistries.find((item) => item.id === ministryId)?.name ??
+    `Ministério ${ministryId}`;
+
+  const getMinistrySummary = (configuration: OccurrenceMinistryConfiguration) => {
+    const requirements = configuration.requirements;
+
+    const quantity = requirements.reduce(
+      (total, item) => total + item.quantity,
+      0,
+    );
+
+    const filled = requirements.reduce(
+      (total, item) => total + (summaries[item.id]?.filled_count ?? 0),
+      0,
+    );
+
+    return {
+      functions: requirements.length,
+      quantity,
+      filled,
+      open: Math.max(quantity - filled, 0),
+    };
   };
 
   return (
-    <div className="mt-4 rounded-xl border border-border bg-background p-5">
-      <div className="mb-5 flex items-center gap-2">
-        <Settings2 size={19} className="text-primary" />
-
-        <h4 className="font-semibold text-foreground">
-          Configuração de ministérios
-        </h4>
+    <section className="space-y-5">
+      <div>
+        <h2 className="text-xl font-semibold text-foreground">
+          Ministérios participantes
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          Gerencie as equipes e as necessidades de cada ministério nesta ocorrência.
+        </p>
       </div>
 
       {error && (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      {loading ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted">
-          <Loader2 size={18} className="animate-spin" />
-          Carregando configurações...
-        </div>
-      ) : (
-        <>
-          <div className="mb-5 rounded-xl border border-border bg-surface p-4">
-            <h5 className="mb-3 text-sm font-semibold text-foreground">
-              Adicionar ministério
-            </h5>
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <h3 className="mb-3 text-sm font-semibold text-foreground">
+          Adicionar ministério à ocorrência
+        </h3>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <select
-                value={selectedMinistry}
-                onChange={(event) =>
-                  setSelectedMinistry(event.target.value)
-                }
-                disabled={saving || availableOptions.length === 0}
-                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
-              >
-                <option value="">
-                  Selecione um ministério
-                </option>
-
-                {availableOptions.map((ministry) => (
-                  <option
-                    key={ministry.id}
-                    value={ministry.id}
-                  >
-                    {ministry.name}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={handleAddMinistry}
-                disabled={!selectedMinistry || saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {saving ? (
-                  <Loader2 size={17} className="animate-spin" />
-                ) : (
-                  <Plus size={17} />
-                )}
-
-                Adicionar
-              </button>
-            </div>
-
-            {availableOptions.length === 0 && (
-              <p className="mt-2 text-xs text-muted">
-                Todos os ministérios disponíveis já foram adicionados.
-              </p>
-            )}
-          </div>
-
-          {configurations.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-6 text-center">
-              <p className="text-sm text-muted">
-                Nenhum ministério configurado nesta ocorrência.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {configurations.map((configuration) => {
-                const ministryName =
-                  availableMinistries.find(
-                    (item) =>
-                      item.id === configuration.participation.ministry,
-                  )?.name ??
-                  `Ministério ${configuration.participation.ministry}`;
-
-                const availableFunctions =
-                  configuration.functions.filter(
-                    (func) =>
-                      func.is_active &&
-                      !configuration.requirements.some(
-                        (item) => item.function === func.id,
-                      ),
-                  );
-
-                return (
-                  <MinistryConfigurationCard
-                    key={configuration.participation.id}
-                    occurrenceId={occurrence.id}
-                    ministryName={ministryName}
-                    occurrenceMinistryId={
-                      configuration.participation.id
-                    }
-                    requirements={configuration.requirements}
-                    functions={configuration.functions}
-                    availableFunctions={availableFunctions}
-                    saving={saving}
-                    onAddRequirement={addRequirement}
-                    onUpdateRequirement={updateRequirement}
-                  />
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
-
-interface MinistryCardProps {
-  occurrenceId: number;
-  ministryName: string;
-  occurrenceMinistryId: number;
-  requirements: {
-    id: number;
-    function: number;
-    quantity: number;
-  }[];
-  functions: {
-    id: number;
-    name: string;
-    is_active: boolean;
-  }[];
-  availableFunctions: {
-    id: number;
-    name: string;
-    is_active: boolean;
-  }[];
-  saving: boolean;
-  onAddRequirement: (
-    occurrenceId: number,
-    occurrenceMinistryId: number,
-    functionId: number,
-    quantity: number,
-  ) => Promise<boolean>;
-  onUpdateRequirement: (
-    occurrenceId: number,
-    requirementId: number,
-    quantity: number,
-  ) => Promise<boolean>;
-}
-
-const MinistryConfigurationCard = ({
-  occurrenceId,
-  ministryName,
-  occurrenceMinistryId,
-  requirements,
-  functions,
-  availableFunctions,
-  saving,
-  onAddRequirement,
-  onUpdateRequirement,
-}: MinistryCardProps) => {
-  const [selectedFunction, setSelectedFunction] = useState("");
-  const [quantity, setQuantity] = useState("1");
-
-  const handleAddRequirement = async () => {
-    const functionId = Number(selectedFunction);
-    const amount = Number(quantity);
-
-    if (
-      !functionId ||
-      !Number.isInteger(amount) ||
-      amount < 1
-    ) {
-      return;
-    }
-
-    const success = await onAddRequirement(
-      occurrenceId,
-      occurrenceMinistryId,
-      functionId,
-      amount,
-    );
-
-    if (success) {
-      setSelectedFunction("");
-      setQuantity("1");
-    }
-  };
-
-  return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <h5 className="font-semibold text-foreground">
-        {ministryName}
-      </h5>
-
-      <div className="mt-4 space-y-3">
-        {requirements.length === 0 ? (
-          <p className="text-sm text-muted">
-            Nenhuma função configurada para este ministério.
-          </p>
-        ) : (
-          requirements.map((requirement) => (
-            <RequirementRow
-              key={requirement.id}
-              occurrenceId={occurrenceId}
-              functionId={requirement.function}
-              requirement={requirement}
-              functionName={
-                functions.find(
-                  (item) => item.id === requirement.function,
-                )?.name ?? "Função não encontrada"
-              }
-              functionIsActive={
-                functions.find(
-                  (item) => item.id === requirement.function,
-                )?.is_active ?? false
-              }
-              saving={saving}
-              onSave={(amount) =>
-                onUpdateRequirement(
-                  occurrenceId,
-                  requirement.id,
-                  amount,
-                )
-              }
-            />
-          ))
-        )}
-      </div>
-
-      <div className="mt-5 border-t border-border pt-4">
-        <h6 className="mb-3 text-sm font-medium text-foreground">
-          Adicionar função
-        </h6>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_100px_auto]">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <select
-            value={selectedFunction}
-            onChange={(event) =>
-              setSelectedFunction(event.target.value)
-            }
-            disabled={saving || availableFunctions.length === 0}
-            className="min-w-0 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary"
+            value={selectedMinistry}
+            onChange={(event) => setSelectedMinistry(event.target.value)}
+            disabled={saving || availableOptions.length === 0}
+            className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
           >
-            <option value="">
-              Selecione uma função
-            </option>
-
-            {availableFunctions.map((func) => (
-              <option key={func.id} value={func.id}>
-                {func.name}
+            <option value="">Selecione um ministério</option>
+            {availableOptions.map((ministry) => (
+              <option key={ministry.id} value={ministry.id}>
+                {ministry.name}
               </option>
             ))}
           </select>
 
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            disabled={saving}
-            className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary"
-            aria-label="Quantidade necessária"
-          />
-
           <button
             type="button"
-            onClick={handleAddRequirement}
-            disabled={
-              !selectedFunction ||
-              !Number.isInteger(Number(quantity)) ||
-              Number(quantity) < 1 ||
-              saving
-            }
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={handleAddMinistry}
+            disabled={!selectedMinistry || saving}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Plus size={16} />
-            Adicionar
+            {saving ? (
+              <Loader2 size={17} className="animate-spin" />
+            ) : (
+              <Plus size={17} />
+            )}
+            Adicionar ministério
           </button>
         </div>
 
-        {availableFunctions.length === 0 && (
+        {availableOptions.length === 0 && (
           <p className="mt-2 text-xs text-muted">
-            Não existem outras funções ativas disponíveis para adicionar.
-          </p>
-        )}
-      </div>
-    </div>
-  );
-};
-
-interface RequirementRowProps {
-  requirement: {
-    id: number;
-    quantity: number;
-  };
-  functionName: string;
-  functionIsActive: boolean;
-  saving: boolean;
-  onSave: (quantity: number) => Promise<boolean>;
-}
-
-const RequirementRow = ({
-  occurrenceId,
-  functionId,
-  requirement,
-  functionName,
-  functionIsActive,
-  saving,
-  onSave,
-}: RequirementRowProps) => {
-  const [quantity, setQuantity] = useState(
-    String(requirement.quantity),
-  );
-
-  useEffect(() => {
-    setQuantity(String(requirement.quantity));
-  }, [requirement.quantity]);
-
-  const amount = Number(quantity);
-
-  const isValid =
-    Number.isInteger(amount) && amount >= 1;
-
-  const hasChanged = amount !== requirement.quantity;
-
-  const handleSave = async () => {
-    if (!isValid || !hasChanged) return;
-
-    await onSave(amount);
-  };
-
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-foreground">
-          {functionName}
-        </p>
-
-        {!functionIsActive && (
-          <p className="mt-1 text-xs text-muted">
-            Função desativada — configuração histórica preservada.
+            Todos os ministérios disponíveis já participam desta ocorrência.
           </p>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <input
-          type="number"
-          min="1"
-          step="1"
-          value={quantity}
-          onChange={(event) => setQuantity(event.target.value)}
-          className="w-20 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-          aria-label={`Quantidade necessária para ${functionName}`}
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted">
+          <Loader2 size={19} className="animate-spin" />
+          Carregando ministérios...
+        </div>
+      ) : configurations.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center">
+          <Users size={34} className="mx-auto text-muted" />
+          <h3 className="mt-3 font-semibold text-foreground">
+            Nenhum ministério participante
+          </h3>
+          <p className="mt-1 text-sm text-muted">
+            Adicione os ministérios que participarão deste culto.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {configurations.map((configuration) => {
+            const summary = getMinistrySummary(configuration);
+
+            return (
+              <article
+                key={configuration.participation.id}
+                className="rounded-xl border border-border bg-surface p-5 transition hover:border-primary/40"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="rounded-xl bg-primary/10 p-3 text-primary">
+                    <Users size={21} />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold text-foreground">
+                      {getMinistryName(configuration.participation.ministry)}
+                    </h3>
+                    <p className="mt-1 text-xs text-muted">
+                      {summary.functions} função(ões) configurada(s)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-2">
+                  <div className="rounded-lg bg-background p-3">
+                    <p className="text-xs text-muted">Preenchidas</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {summary.filled}
+                      <span className="text-sm font-normal text-muted">
+                        {" "}/ {summary.quantity}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-background p-3">
+                    <p className="text-xs text-muted">Vagas abertas</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {summary.open}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedMinistryId(configuration.participation.ministry)
+                  }
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
+                >
+                  <Settings2 size={17} />
+                  Gerenciar equipe
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {selectedConfiguration && (
+        <OccurrenceMinistryModal
+          open
+          occurrence={occurrence}
+          configuration={selectedConfiguration}
+          ministryName={getMinistryName(selectedConfiguration.participation.ministry)}
+          saving={saving}
+          onClose={() => setSelectedMinistryId(null)}
+          onAddRequirement={addRequirement}
+          onUpdateRequirement={updateRequirement}
+          onAssignmentsUpdated={refreshSummaries}
         />
-
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={!isValid || !hasChanged || saving}
-          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {saving ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : (
-            <Save size={15} />
-          )}
-
-          Salvar
-        </button>
-      </div>
-
-      <OccurrenceAssignmentsPanel
-        requirementId={requirement.id}
-        functionName={functionName}
-      />
-    </div>
+      )}
+    </section>
   );
 };

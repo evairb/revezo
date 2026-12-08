@@ -16,7 +16,6 @@ from .views import (
     OccurrenceAssignmentCancelView,
 )
 
-
 urlpatterns = [
     path(
         "occurrences/",

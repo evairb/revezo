@@ -58,11 +58,24 @@ export const generateMonthlyOccurrences = async (
 export const getServiceOccurrences = async (): Promise<
   ServiceOccurrence[]
 > => {
-  const response = await api.get<PaginatedResponse<ServiceOccurrence>>(
-    "/schedules/occurrences/",
-  );
+  const occurrences: ServiceOccurrence[] = [];
+  let page = 1;
+  let hasNextPage = true;
 
-  return response.data.results;
+  while (hasNextPage) {
+    const response = await api.get<PaginatedResponse<ServiceOccurrence>>(
+      "/schedules/occurrences/",
+      {
+        params: { page },
+      },
+    );
+
+    occurrences.push(...response.data.results);
+    hasNextPage = Boolean(response.data.next);
+    page += 1;
+  }
+
+  return occurrences;
 };
 
 // MINISTÉRIOS PARTICIPANTES DA OCORRÊNCIA
