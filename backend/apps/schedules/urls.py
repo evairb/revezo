@@ -14,6 +14,9 @@ from .views import (
     OccurrenceAssignmentCandidatesView,
     OccurrenceAssignmentReplaceView,
     OccurrenceAssignmentCancelView,
+    OccurrenceMinistryPublishView,
+    PublishedOccurrenceScheduleView,
+    OccurrenceAssignmentConfirmationView,
 )
 
 urlpatterns = [
@@ -81,5 +84,20 @@ urlpatterns = [
         "assignments/<int:pk>/cancel/",
         OccurrenceAssignmentCancelView.as_view(),
         name="occurrence-assignment-cancel",
+    ),
+    path(
+        "occurrence-ministries/<int:pk>/publish/",
+        OccurrenceMinistryPublishView.as_view(),
+        name="occurrence-ministry-publish",
+    ),
+    path(
+        "occurrences/<int:occurrence_id>/published-schedule/",
+        PublishedOccurrenceScheduleView.as_view(),
+        name="published-occurrence-schedule",
+    ),
+    path(
+        "assignments/<int:pk>/confirmation/",
+        OccurrenceAssignmentConfirmationView.as_view(),
+        name="occurrence-assignment-confirmation",
     ),
 ]

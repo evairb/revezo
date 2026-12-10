@@ -18,6 +18,10 @@ from apps.churches.models import Church
 from apps.services.models import Service
 from apps.ministries.models import MinistryMembership
 from apps.churches.models import ChurchMembership
+from apps.notifications.services import (
+    notify_assignment_published,
+    notify_active_assignments,
+)
 
 from .models import (
     ServiceOccurrence,
@@ -793,6 +797,13 @@ class OccurrenceAssignmentListCreateView(APIView):
                 membership=serializer.validated_data["membership"],
                 created_by=request.user,
             )
+            participation = requirement.occurrence_ministry
+
+            if (
+                participation.publication_status
+                == OccurrenceMinistry.PublicationStatus.PUBLISHED
+            ):
+                notify_assignment_published(assignment)
 
         return Response(
             OccurrenceAssignmentSerializer(assignment).data,
@@ -934,6 +945,13 @@ class OccurrenceAssignmentReplaceView(APIView):
                 membership=serializer.validated_data["membership"],
                 created_by=request.user,
             )
+            participation = requirement.occurrence_ministry
+
+            if (
+                participation.publication_status
+                == OccurrenceMinistry.PublicationStatus.PUBLISHED
+            ):
+                notify_assignment_published(replacement)
 
             assignment.replaced_by = replacement
             assignment.save(update_fields=["replaced_by"])
@@ -997,3 +1015,260 @@ class OccurrenceAssignmentCancelView(APIView):
             ])
 
         return Response(OccurrenceAssignmentSerializer(assignment).data)
+
+
+class OccurrenceMinistryPublishView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            participation = get_object_or_404(
+                OccurrenceMinistry.objects
+                .select_for_update()
+                .select_related(
+                    "occurrence",
+                    "occurrence__church",
+                    "ministry",
+                    "ministry__church",
+                ),
+                pk=pk,
+            )
+
+            permission = IsSystemMasterOrOccurrenceMinistryAdmin()
+
+            if (
+                not request.user.is_superuser
+                and not permission.has_scope_permission(
+                    request.user,
+                    participation,
+                )
+            ):
+                raise PermissionDenied(
+                    "Você não tem autorização para publicar "
+                    "a escala deste ministério."
+                )
+
+            if (
+                participation.publication_status
+                != OccurrenceMinistry.PublicationStatus.PUBLISHED
+            ):
+                participation.publication_status = (
+                    OccurrenceMinistry.PublicationStatus.PUBLISHED
+                )
+                participation.published_at = timezone.now()
+                participation.published_by = request.user
+
+                participation.save(
+                    update_fields=[
+                        "publication_status",
+                        "published_at",
+                        "published_by",
+                    ]
+                )
+
+            # Também garante que atribuições ativas existentes
+            # tenham suas notificações, sem duplicá-las.
+            notify_active_assignments(participation)
+
+        return Response({
+            "id": participation.id,
+            "publication_status": participation.publication_status,
+            "published_at": participation.published_at,
+            "published_by": participation.published_by_id,
+        })
+
+
+class PublishedOccurrenceScheduleView(APIView):
+    """
+    Exibe somente os ministérios publicados de uma ocorrência
+    para integrantes ativos da igreja.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, occurrence_id):
+        occurrence = get_object_or_404(
+            ServiceOccurrence.objects.select_related("church"),
+            pk=occurrence_id,
+        )
+
+        is_member = ChurchMembership.objects.filter(
+            user=request.user,
+            church=occurrence.church,
+            is_active=True,
+            church__is_active=True,
+        ).exists()
+
+        if not request.user.is_superuser and not is_member:
+            raise PermissionDenied(
+                "Você não tem acesso à escala desta igreja."
+            )
+
+        participations = (
+            OccurrenceMinistry.objects.filter(
+                occurrence=occurrence,
+                publication_status=(
+                    OccurrenceMinistry.PublicationStatus.PUBLISHED
+                ),
+            )
+            .select_related("ministry")
+            .prefetch_related(
+                "function_requirements__function",
+                "function_requirements__assignments__membership__user",
+            )
+            .order_by("ministry__name")
+        )
+
+        ministries_data = []
+
+        for participation in participations:
+            requirements_data = []
+            total_required = 0
+            total_filled = 0
+
+            for requirement in participation.function_requirements.all():
+                active_assignments = [
+                    assignment
+                    for assignment in requirement.assignments.all()
+                    if assignment.status == OccurrenceAssignment.Status.ACTIVE
+                ]
+
+                total_required += requirement.quantity
+                total_filled += len(active_assignments)
+
+                assignments_data = []
+
+                for assignment in active_assignments:
+                    user = assignment.membership.user
+                    full_name = (
+                        f"{user.first_name} {user.last_name}"
+                    ).strip()
+
+                    assignments_data.append({
+                        "assignment_id": assignment.id,
+                        "member_name": full_name or user.email,
+                        "is_me": (
+                            assignment.membership.user_id == request.user.id
+                        ),
+                        "confirmation_status": (
+                            assignment.confirmation_status
+                            if assignment.membership.user_id == request.user.id
+                            else None
+                        ),
+                    })
+
+                requirements_data.append({
+                    "requirement_id": requirement.id,
+                    "function_id": requirement.function_id,
+                    "function_name": requirement.function.name,
+                    "quantity": requirement.quantity,
+                    "filled_count": len(active_assignments),
+                    "open_slots": max(
+                        requirement.quantity - len(active_assignments),
+                        0,
+                    ),
+                    "assignments": assignments_data,
+                })
+
+            ministries_data.append({
+                "participation_id": participation.id,
+                "ministry_id": participation.ministry_id,
+                "ministry_name": participation.ministry.name,
+                "published_at": participation.published_at,
+                "total_required": total_required,
+                "total_filled": total_filled,
+                "open_slots": max(total_required - total_filled, 0),
+                "requirements": requirements_data,
+            })
+
+        return Response({
+            "occurrence": {
+                "id": occurrence.id,
+                "name": occurrence.name,
+                "date": occurrence.date,
+                "time": occurrence.time,
+                "description": occurrence.description,
+                "church_name": occurrence.church.name,
+            },
+            "ministries": ministries_data,
+        })
+
+
+class OccurrenceAssignmentConfirmationView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        confirmation = request.data.get("confirmation_status")
+
+        allowed_statuses = [
+            OccurrenceAssignment.ConfirmationStatus.CONFIRMED,
+            OccurrenceAssignment.ConfirmationStatus.DECLINED,
+        ]
+
+        if confirmation not in allowed_statuses:
+            raise ValidationError({
+                "confirmation_status": (
+                    "Informe confirmed ou declined."
+                )
+            })
+
+        with transaction.atomic():
+            assignment = get_object_or_404(
+                OccurrenceAssignment.objects
+                .select_for_update()
+                .select_related(
+                    "membership",
+                    "requirement__occurrence_ministry",
+                    "requirement__occurrence_ministry__occurrence",
+                ),
+                pk=pk,
+            )
+
+            if assignment.membership.user_id != request.user.id:
+                raise PermissionDenied(
+                    "Você só pode responder às suas próprias atribuições."
+                )
+
+            if assignment.status != OccurrenceAssignment.Status.ACTIVE:
+                raise ValidationError({
+                    "detail": (
+                        "Esta atribuição não está mais ativa."
+                    )
+                })
+
+            participation = (
+                assignment.requirement.occurrence_ministry
+            )
+
+            if (
+                participation.publication_status
+                != OccurrenceMinistry.PublicationStatus.PUBLISHED
+            ):
+                raise ValidationError({
+                    "detail": "Esta escala ainda não foi publicada."
+                })
+
+            if (
+                assignment.confirmation_status
+                != OccurrenceAssignment.ConfirmationStatus.PENDING
+            ):
+                raise ValidationError({
+                    "detail": (
+                        "Você já respondeu a esta solicitação."
+                    )
+                })
+
+            assignment.confirmation_status = confirmation
+            assignment.confirmation_responded_at = timezone.now()
+
+            assignment.save(update_fields=[
+                "confirmation_status",
+                "confirmation_responded_at",
+            ])
+
+        return Response({
+            "assignment": assignment.id,
+            "confirmation_status": assignment.confirmation_status,
+            "confirmation_responded_at": (
+                assignment.confirmation_responded_at
+            ),
+        })

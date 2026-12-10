@@ -1,7 +1,9 @@
 
-import { Bell, LogOut, Menu, Moon, Sun, UserCircle } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, UserCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ChurchSelector } from "./ChurchSelector";
+
+import { NotificationBell } from "./NotificationBell";
 
 import { useTheme } from "../../providers/ThemeProvider";
 import { useAuth } from "../../../feature/auth/hooks/useAuth";
@@ -57,12 +59,7 @@ export const Header = ({ onMenuToggle }: HeaderProps) => {
           {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
         </button>
 
-        <button
-          className="relative rounded-xl p-2.5 text-muted transition hover:bg-sidebar hover:text-foreground"
-          aria-label="Notificações"
-        >
-          <Bell size={20} />
-        </button>
+        <NotificationBell />
 
         <div className="h-8 w-px bg-border" />
 

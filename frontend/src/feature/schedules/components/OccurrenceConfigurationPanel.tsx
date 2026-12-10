@@ -5,6 +5,7 @@ import {
   Users,
   Loader2,
   Settings2,
+  CheckCircle2,
 } from "lucide-react";
 
 import { useOccurrenceConfiguration } from "../hooks/useOccurrenceConfiguration";
@@ -16,6 +17,7 @@ import type {
   OccurrenceAssignmentSummary,
 } from "../types";
 
+import { publishOccurrenceMinistry } from "../service";
 import type { OccurrenceMinistryConfiguration } from "../hooks/useOccurrenceConfiguration";
 
 interface MinistryOption {
@@ -46,6 +48,11 @@ export const OccurrenceConfigurationPanel = ({
   const [summaries, setSummaries] = useState<
     Record<number, OccurrenceAssignmentSummary>
   >({});
+  const [publishingMinistryId, setPublishingMinistryId] =
+    useState<number | null>(null);
+
+  const [publicationError, setPublicationError] =
+    useState<string | null>(null);
 
   useEffect(() => {
     void loadConfiguration(occurrence.id);
@@ -134,6 +141,29 @@ export const OccurrenceConfigurationPanel = ({
     };
   };
 
+  const handlePublish = async (participationId: number) => {
+    const confirmed = window.confirm(
+      "Deseja publicar a escala deste ministério? Os integrantes escalados serão notificados e poderão confirmar ou recusar.",
+    );
+
+    if (!confirmed) return;
+
+    setPublishingMinistryId(participationId);
+    setPublicationError(null);
+
+    try {
+      await publishOccurrenceMinistry(participationId);
+      await loadConfiguration(occurrence.id);
+      await refreshSummaries();
+    } catch {
+      setPublicationError(
+        "Não foi possível publicar a escala deste ministério.",
+      );
+    } finally {
+      setPublishingMinistryId(null);
+    }
+  };
+
   return (
     <section className="space-y-5">
       <div>
@@ -148,6 +178,11 @@ export const OccurrenceConfigurationPanel = ({
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
+        </div>
+      )}
+      {publicationError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {publicationError}
         </div>
       )}
 
@@ -262,6 +297,30 @@ export const OccurrenceConfigurationPanel = ({
                   <Settings2 size={17} />
                   Gerenciar equipe
                 </button>
+
+                {configuration.participation.publication_status ===
+                  "published" ? (
+                  <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm font-medium text-green-700">
+                    <CheckCircle2 size={17} />
+                    Escala publicada
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handlePublish(configuration.participation.id)
+                    }
+                    disabled={publishingMinistryId !== null}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-primary px-4 py-2.5 text-sm font-medium text-primary transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {publishingMinistryId === configuration.participation.id ? (
+                      <Loader2 size={17} className="animate-spin" />
+                    ) : (
+                      <CheckCircle2 size={17} />
+                    )}
+                    Publicar escala
+                  </button>
+                )}
               </article>
             );
           })}
@@ -276,11 +335,15 @@ export const OccurrenceConfigurationPanel = ({
           ministryName={getMinistryName(
             selectedConfiguration.participation.ministry,
           )}
+          publicationStatus={
+            selectedConfiguration.participation.publication_status
+          }
           saving={saving}
           onClose={() => setSelectedMinistryId(null)}
           onAssignmentsUpdated={refreshSummaries}
         />
       )}
+
     </section>
   );
 };

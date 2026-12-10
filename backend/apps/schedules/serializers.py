@@ -37,8 +37,17 @@ class OccurrenceMinistrySerializer(serializers.ModelSerializer):
             "occurrence",
             "ministry",
             "created_at",
+            "publication_status",
+            "published_at",
+            "published_by",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "publication_status",
+            "published_at",
+            "published_by",
+        ]
 
     def validate(self, attrs):
         occurrence = attrs.get(
@@ -52,23 +61,27 @@ class OccurrenceMinistrySerializer(serializers.ModelSerializer):
 
         if occurrence and ministry:
             if occurrence.church_id != ministry.church_id:
-                raise serializers.ValidationError({
-                    "ministry": (
-                        "O ministério precisa pertencer "
-                        "à mesma igreja da ocorrência."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {
+                        "ministry": (
+                            "O ministério precisa pertencer "
+                            "à mesma igreja da ocorrência."
+                        )
+                    }
+                )
 
             if not ministry.is_active:
-                raise serializers.ValidationError({
-                    "ministry": "Não é possível selecionar um ministério inativo."
-                })
+                raise serializers.ValidationError(
+                    {"ministry": "Não é possível selecionar um ministério inativo."}
+                )
 
             if not ministry.church.is_active:
-                raise serializers.ValidationError({
-                    "ministry":
-                    "Não é possível configurar ministérios de uma igreja inativa."
-                })
+                raise serializers.ValidationError(
+                    {
+                        "ministry":
+                        "Não é possível configurar ministérios de uma igreja inativa."
+                    }
+                )
 
         return attrs
 
@@ -96,25 +109,24 @@ class OccurrenceFunctionRequirementSerializer(serializers.ModelSerializer):
 
         if occurrence_ministry and function:
             if occurrence_ministry.ministry_id != function.ministry_id:
-                raise serializers.ValidationError({
-                    "function": (
-                        "A função precisa pertencer ao ministério selecionado."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {
+                        "function": (
+                            "A função precisa pertencer ao ministério selecionado."
+                        )
+                    }
+                )
 
             # Funções desativadas não podem ser selecionadas
             # em novas configurações ou substituições.
             function_changed = (
-                self.instance is None
-                or self.instance.function_id != function.id
+                self.instance is None or self.instance.function_id != function.id
             )
 
             if function_changed and not function.is_active:
-                raise serializers.ValidationError({
-                    "function": (
-                        "Não é possível selecionar uma função desativada."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {"function": ("Não é possível selecionar uma função desativada.")}
+                )
 
         return attrs
 
@@ -162,21 +174,23 @@ class ServiceMinistryConfigurationSerializer(serializers.ModelSerializer):
 
         if service and ministry:
             if service.church_id != ministry.church_id:
-                raise serializers.ValidationError({
-                    "ministry": (
-                        "O ministério precisa pertencer à mesma igreja do culto."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {
+                        "ministry": (
+                            "O ministério precisa pertencer à mesma igreja do culto."
+                        )
+                    }
+                )
 
             if not ministry.is_active:
-                raise serializers.ValidationError({
-                    "ministry": "Não é possível adicionar um ministério inativo."
-                })
+                raise serializers.ValidationError(
+                    {"ministry": "Não é possível adicionar um ministério inativo."}
+                )
 
             if not service.church.is_active:
-                raise serializers.ValidationError({
-                    "service": "Não é possível configurar um culto de igreja inativa."
-                })
+                raise serializers.ValidationError(
+                    {"service": "Não é possível configurar um culto de igreja inativa."}
+                )
 
         return attrs
 
@@ -204,23 +218,22 @@ class ServiceFunctionRequirementSerializer(serializers.ModelSerializer):
 
         if service_ministry and function:
             if service_ministry.ministry_id != function.ministry_id:
-                raise serializers.ValidationError({
-                    "function": (
-                        "A função precisa pertencer ao ministério selecionado."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {
+                        "function": (
+                            "A função precisa pertencer ao ministério selecionado."
+                        )
+                    }
+                )
 
             function_changed = (
-                self.instance is None
-                or self.instance.function_id != function.id
+                self.instance is None or self.instance.function_id != function.id
             )
 
             if function_changed and not function.is_active:
-                raise serializers.ValidationError({
-                    "function": (
-                        "Não é possível selecionar uma função desativada."
-                    )
-                })
+                raise serializers.ValidationError(
+                    {"function": ("Não é possível selecionar uma função desativada.")}
+                )
 
         return attrs
 
@@ -269,6 +282,8 @@ class OccurrenceAssignmentSerializer(serializers.ModelSerializer):
             "closed_by_name",
             "closed_at",
             "replaced_by",
+            "confirmation_status",
+            "confirmation_responded_at",
         ]
         read_only_fields = fields
 
@@ -302,39 +317,41 @@ class OccurrenceAssignmentCreateSerializer(serializers.Serializer):
         function = requirement.function
 
         if membership.ministry_id != ministry.id:
-            raise serializers.ValidationError({
-                "membership": (
-                    "O integrante não pertence ao ministério desta função."
-                )
-            })
+            raise serializers.ValidationError(
+                {
+                    "membership": (
+                        "O integrante não pertence ao ministério desta função."
+                    )
+                }
+            )
 
         if not membership.is_active:
-            raise serializers.ValidationError({
-                "membership": (
-                    "Não é possível escalar um integrante com vínculo inativo."
-                )
-            })
+            raise serializers.ValidationError(
+                {
+                    "membership": (
+                        "Não é possível escalar um integrante com vínculo inativo."
+                    )
+                }
+            )
 
         if not membership.user.is_active:
-            raise serializers.ValidationError({
-                "membership": (
-                    "A conta deste integrante está inativa."
-                )
-            })
+            raise serializers.ValidationError(
+                {"membership": ("A conta deste integrante está inativa.")}
+            )
 
         if not function.is_active:
-            raise serializers.ValidationError({
-                "requirement": (
-                    "Não é possível atribuir pessoas a uma função desativada."
-                )
-            })
+            raise serializers.ValidationError(
+                {
+                    "requirement": (
+                        "Não é possível atribuir pessoas a uma função desativada."
+                    )
+                }
+            )
 
         if not membership.functions.filter(pk=function.pk).exists():
-            raise serializers.ValidationError({
-                "membership": (
-                    "O integrante não possui esta função em seu cadastro."
-                )
-            })
+            raise serializers.ValidationError(
+                {"membership": ("O integrante não possui esta função em seu cadastro.")}
+            )
 
         already_assigned = OccurrenceAssignment.objects.filter(
             requirement=requirement,
@@ -343,11 +360,9 @@ class OccurrenceAssignmentCreateSerializer(serializers.Serializer):
         ).exists()
 
         if already_assigned:
-            raise serializers.ValidationError({
-                "membership": (
-                    "Este integrante já está atribuído a esta função."
-                )
-            })
+            raise serializers.ValidationError(
+                {"membership": ("Este integrante já está atribuído a esta função.")}
+            )
 
         active_count = OccurrenceAssignment.objects.filter(
             requirement=requirement,
@@ -355,11 +370,9 @@ class OccurrenceAssignmentCreateSerializer(serializers.Serializer):
         ).count()
 
         if active_count >= requirement.quantity:
-            raise serializers.ValidationError({
-                "requirement": (
-                    "Todas as vagas desta função já estão preenchidas."
-                )
-            })
+            raise serializers.ValidationError(
+                {"requirement": ("Todas as vagas desta função já estão preenchidas.")}
+            )
 
         return attrs
 

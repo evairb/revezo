@@ -77,6 +77,32 @@ class OccurrenceMinistry(models.Model):
         verbose_name="Ministério",
     )
 
+    class PublicationStatus(models.TextChoices):
+        DRAFT = "draft", "Não publicada"
+        PUBLISHED = "published", "Publicada"
+
+    publication_status = models.CharField(
+        max_length=20,
+        choices=PublicationStatus.choices,
+        default=PublicationStatus.DRAFT,
+        verbose_name="Situação da publicação",
+    )
+
+    published_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Data da publicação",
+    )
+
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="published_occurrence_ministries",
+        null=True,
+        blank=True,
+        verbose_name="Publicado por",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -256,6 +282,24 @@ class OccurrenceAssignment(models.Model):
         ACTIVE = "active", "Ativa"
         REPLACED = "replaced", "Substituída"
         CANCELLED = "cancelled", "Cancelada"
+
+    class ConfirmationStatus(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        CONFIRMED = "confirmed", "Confirmada"
+        DECLINED = "declined", "Recusada"
+
+    confirmation_status = models.CharField(
+        max_length=20,
+        choices=ConfirmationStatus.choices,
+        default=ConfirmationStatus.PENDING,
+        verbose_name="Confirmação do integrante",
+    )
+
+    confirmation_responded_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Data da resposta",
+    )
 
     requirement = models.ForeignKey(
         OccurrenceFunctionRequirement,

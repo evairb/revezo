@@ -14,6 +14,7 @@ import { useServiceOccurrences } from "../hooks/useServiceOccurrences";
 import { getMinistries } from "../../ministries/service";
 import { OccurrenceConfigurationPanel } from "../components/OccurrenceConfigurationPanel";
 import { WEEKDAYS } from "../../services/types";
+import { PublishedOccurrenceSchedule } from "../components/PublishedOccurrenceSchedule";
 
 interface MinistryOption {
   id: number;
@@ -208,18 +209,21 @@ export const OccurrenceDetailsPage = () => {
             {ministriesError}
           </div>
         ) : (
-          <OccurrenceConfigurationPanel
-            occurrence={occurrence}
-            availableMinistries={availableMinistries}
-          />
+          <>
+            <OccurrenceConfigurationPanel
+              occurrence={occurrence}
+              availableMinistries={availableMinistries}
+            />
+
+            <PublishedOccurrenceSchedule
+              occurrenceId={occurrence.id}
+            />
+          </>
         )
       ) : (
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <p className="text-sm text-muted">
-            A administração das equipes desta ocorrência está disponível apenas
-            para administradores da igreja e dos ministérios participantes.
-          </p>
-        </div>
+        <PublishedOccurrenceSchedule
+          occurrenceId={occurrence.id}
+        />
       )}
     </div>
   );

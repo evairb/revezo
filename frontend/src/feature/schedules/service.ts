@@ -19,6 +19,8 @@ import type {
   OccurrenceAssignment,
   OccurrenceAssignmentSummary,
   OccurrenceAssignmentCandidate,
+  PublishedOccurrenceSchedule,
+  NotificationItem,
 } from "./types";
 
 // PRÉVIA E GERAÇÃO MENSAL
@@ -302,4 +304,58 @@ export const cancelOccurrenceAssignment = async (
   );
 
   return response.data;
+};
+
+// PUBLICAÇÃO DE ESCALAS
+
+export const publishOccurrenceMinistry = async (
+  participationId: number,
+): Promise<void> => {
+  await api.post(
+    `/schedules/occurrence-ministries/${participationId}/publish/`,
+  );
+};
+
+export const getPublishedOccurrenceSchedule = async (
+  occurrenceId: number,
+): Promise<PublishedOccurrenceSchedule> => {
+  const response = await api.get<PublishedOccurrenceSchedule>(
+    `/schedules/occurrences/${occurrenceId}/published-schedule/`,
+  );
+
+  return response.data;
+};
+
+export const respondToOccurrenceAssignment = async (
+  assignmentId: number,
+  confirmationStatus: "confirmed" | "declined",
+): Promise<void> => {
+  await api.post(
+    `/schedules/assignments/${assignmentId}/confirmation/`,
+    {
+      confirmation_status: confirmationStatus,
+    },
+  );
+};
+
+// NOTIFICAÇÕES
+
+export const getNotifications = async (): Promise<NotificationItem[]> => {
+  const response = await api.get<
+    PaginatedResponse<NotificationItem>
+  >("/notifications/");
+
+  return response.data.results;
+};
+
+export const markNotificationAsRead = async (
+  notificationId: number,
+): Promise<void> => {
+  await api.post(
+    `/notifications/${notificationId}/mark-read/`,
+  );
+};
+
+export const markAllNotificationsAsRead = async (): Promise<void> => {
+  await api.post("/notifications/mark-all-read/");
 };

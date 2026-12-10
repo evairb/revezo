@@ -28,12 +28,14 @@ import type {
 interface Props {
   requirementId: number;
   functionName: string;
+  publicationStatus: "draft" | "published";
   onUpdated?: () => void | Promise<void>;
 }
 
 export const OccurrenceAssignmentsPanel = ({
   requirementId,
   functionName,
+  publicationStatus,
   onUpdated,
 }: Props) => {
   const [summary, setSummary] =
@@ -214,11 +216,10 @@ export const OccurrenceAssignmentsPanel = ({
             </span>
 
             <span
-              className={`rounded-lg px-2.5 py-1.5 ${
-                summary.open_slots > 0
-                  ? "bg-amber-50 text-amber-700"
-                  : "bg-emerald-50 text-emerald-700"
-              }`}
+              className={`rounded-lg px-2.5 py-1.5 ${summary.open_slots > 0
+                ? "bg-amber-50 text-amber-700"
+                : "bg-emerald-50 text-emerald-700"
+                }`}
             >
               {summary.open_slots} vagas abertas
             </span>
@@ -268,6 +269,7 @@ export const OccurrenceAssignmentsPanel = ({
         ) : (
           activeAssignments.map((assignment) => (
             <AssignmentRow
+              publicationStatus={publicationStatus}
               key={assignment.id}
               assignment={assignment}
               saving={saving}
@@ -412,6 +414,7 @@ export const OccurrenceAssignmentsPanel = ({
 interface AssignmentRowProps {
   assignment: OccurrenceAssignment;
   saving: boolean;
+  publicationStatus: "draft" | "published";
   onReplace: () => void;
   onCancel: () => void;
 }
@@ -419,6 +422,7 @@ interface AssignmentRowProps {
 const AssignmentRow = ({
   assignment,
   saving,
+  publicationStatus,
   onReplace,
   onCancel,
 }: AssignmentRowProps) => (
@@ -437,6 +441,22 @@ const AssignmentRow = ({
         <p className="truncate text-xs text-muted">
           {assignment.member_email}
         </p>
+        {publicationStatus === "published" && (
+          <p
+            className={`mt-1 text-xs font-medium ${assignment.confirmation_status === "confirmed"
+                ? "text-green-700"
+                : assignment.confirmation_status === "declined"
+                  ? "text-red-600"
+                  : "text-amber-700"
+              }`}
+          >
+            {assignment.confirmation_status === "confirmed"
+              ? "Participação confirmada"
+              : assignment.confirmation_status === "declined"
+                ? "Participação recusada"
+                : "Aguardando confirmação"}
+          </p>
+        )}
       </div>
     </div>
 
@@ -481,11 +501,10 @@ const HistoricalAssignmentRow = ({
         </p>
 
         <span
-          className={`rounded-md px-2 py-1 text-[11px] ${
-            wasReplaced
-              ? "bg-amber-50 text-amber-700"
-              : "bg-red-50 text-red-700"
-          }`}
+          className={`rounded-md px-2 py-1 text-[11px] ${wasReplaced
+            ? "bg-amber-50 text-amber-700"
+            : "bg-red-50 text-red-700"
+            }`}
         >
           {wasReplaced ? "Substituído" : "Cancelado"}
         </span>
@@ -494,8 +513,8 @@ const HistoricalAssignmentRow = ({
       <p className="mt-1 text-[11px] text-muted">
         {assignment.closed_at
           ? `Encerrado em ${new Date(
-              assignment.closed_at,
-            ).toLocaleString("pt-BR")}`
+            assignment.closed_at,
+          ).toLocaleString("pt-BR")}`
           : "Data não informada"}
 
         {assignment.closed_by_name

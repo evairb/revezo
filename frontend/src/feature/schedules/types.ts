@@ -73,6 +73,9 @@ export interface OccurrenceMinistry {
   occurrence: number;
   ministry: number;
   created_at: string;
+  publication_status: "draft" | "published";
+  published_at: string | null;
+  published_by: number | null;
 }
 
 export interface OccurrenceMinistryPayload {
@@ -149,6 +152,8 @@ export interface OccurrenceAssignment {
   closed_by_name: string | null;
   closed_at: string | null;
   replaced_by: number | null;
+  confirmation_status: "pending" | "confirmed" | "declined";
+  confirmation_responded_at: string | null;
 }
 
 export interface OccurrenceAssignmentSummary {
@@ -163,4 +168,57 @@ export interface OccurrenceAssignmentCandidate {
   membership: number;
   name: string;
   email: string;
+}
+
+export interface PublishedScheduleAssignment {
+  assignment_id: number;
+  member_name: string;
+  is_me: boolean;
+  confirmation_status: "pending" | "confirmed" | "declined" | null;
+}
+
+export interface PublishedScheduleRequirement {
+  requirement_id: number;
+  function_id: number;
+  function_name: string;
+  quantity: number;
+  filled_count: number;
+  open_slots: number;
+  assignments: PublishedScheduleAssignment[];
+}
+
+export interface PublishedScheduleMinistry {
+  participation_id: number;
+  ministry_id: number;
+  ministry_name: string;
+  published_at: string;
+  total_required: number;
+  total_filled: number;
+  open_slots: number;
+  requirements: PublishedScheduleRequirement[];
+}
+
+export interface PublishedOccurrenceSchedule {
+  occurrence: {
+    id: number;
+    name: string;
+    date: string;
+    time: string;
+    description: string;
+    church_name: string;
+  };
+  ministries: PublishedScheduleMinistry[];
+}
+
+export interface NotificationItem {
+  id: number;
+  church: number;
+  occurrence: number;
+  assignment: number | null;
+  notification_type: string;
+  title: string;
+  message: string;
+  created_at: string;
+  read_at: string | null;
+  is_read: boolean;
 }

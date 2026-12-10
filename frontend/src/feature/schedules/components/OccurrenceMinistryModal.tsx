@@ -21,6 +21,7 @@ interface Props {
   configuration: OccurrenceMinistryConfiguration;
   ministryName: string;
   saving: boolean;
+  publicationStatus: "draft" | "published";
   onClose: () => void;
   onAssignmentsUpdated: () => void | Promise<void>;
 }
@@ -31,6 +32,7 @@ export const OccurrenceMinistryModal = ({
   configuration,
   ministryName,
   saving,
+  publicationStatus,
   onClose,
   onAssignmentsUpdated,
 }: Props) => {
@@ -211,6 +213,7 @@ const RequirementCard = ({
 
       <div className="border-t border-border p-4">
         <OccurrenceAssignmentsPanel
+          publicationStatus={publicationStatus}
           requirementId={requirement.id}
           functionName={functionName}
           onUpdated={onAssignmentsUpdated}
