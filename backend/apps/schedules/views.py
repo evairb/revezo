@@ -213,9 +213,7 @@ class MonthlyOccurrencePreviewView(APIView):
         month = request.query_params.get("month")
 
         if not church_id or not year or not month:
-            raise ValidationError({
-                "detail": "Informe church, year e month."
-            })
+            raise ValidationError({"detail": "Informe church, year e month."})
 
         try:
             year = int(year)
@@ -229,9 +227,7 @@ class MonthlyOccurrencePreviewView(APIView):
                 raise ValueError()
 
         except (ValueError, TypeError):
-            raise ValidationError({
-                "detail": "Informe uma igreja, ano e mês válidos."
-            })
+            raise ValidationError({"detail": "Informe uma igreja, ano e mês válidos."})
 
         church = get_object_or_404(
             Church,
@@ -250,8 +246,7 @@ class MonthlyOccurrencePreviewView(APIView):
 
             if not is_church_admin:
                 raise PermissionDenied(
-                    "Você não tem permissão para gerar escalas "
-                    "nesta igreja."
+                    "Você não tem permissão para gerar escalas nesta igreja."
                 )
 
         first_day = date(year, month, 1)
@@ -291,34 +286,40 @@ class MonthlyOccurrencePreviewView(APIView):
                 occurrence_date = date(year, month, day)
 
                 if occurrence_date.weekday() == service.day_of_week:
-                    candidates.append({
-                        "service_id": service.id,
-                        "name": service.name,
-                        "service_type": service.service_type,
-                        "description": service.description,
-                        "date": occurrence_date.isoformat(),
-                        "time": service.time.isoformat(),
-                        "day_of_week": service.day_of_week,
-                        "already_generated": (
-                            service.id,
-                            occurrence_date,
-                        ) in existing_keys,
-                    })
+                    candidates.append(
+                        {
+                            "service_id": service.id,
+                            "name": service.name,
+                            "service_type": service.service_type,
+                            "description": service.description,
+                            "date": occurrence_date.isoformat(),
+                            "time": service.time.isoformat(),
+                            "day_of_week": service.day_of_week,
+                            "already_generated": (
+                                service.id,
+                                occurrence_date,
+                            )
+                            in existing_keys,
+                        }
+                    )
 
         for service in special_services:
-            candidates.append({
-                "service_id": service.id,
-                "name": service.name,
-                "service_type": service.service_type,
-                "description": service.description,
-                "date": service.date.isoformat(),
-                "time": service.time.isoformat(),
-                "day_of_week": None,
-                "already_generated": (
-                    service.id,
-                    service.date,
-                ) in existing_keys,
-            })
+            candidates.append(
+                {
+                    "service_id": service.id,
+                    "name": service.name,
+                    "service_type": service.service_type,
+                    "description": service.description,
+                    "date": service.date.isoformat(),
+                    "time": service.time.isoformat(),
+                    "day_of_week": None,
+                    "already_generated": (
+                        service.id,
+                        service.date,
+                    )
+                    in existing_keys,
+                }
+            )
 
         candidates.sort(
             key=lambda item: (
@@ -328,14 +329,16 @@ class MonthlyOccurrencePreviewView(APIView):
             )
         )
 
-        return Response({
-            "church": church.id,
-            "church_name": church.name,
-            "year": year,
-            "month": month,
-            "total": len(candidates),
-            "occurrences": candidates,
-        })
+        return Response(
+            {
+                "church": church.id,
+                "church_name": church.name,
+                "year": year,
+                "month": month,
+                "total": len(candidates),
+                "occurrences": candidates,
+            }
+        )
 
 
 class MonthlyOccurrenceGenerateView(APIView):
@@ -355,9 +358,9 @@ class MonthlyOccurrenceGenerateView(APIView):
             or month is None
             or not isinstance(selected_occurrences, list)
         ):
-            raise ValidationError({
-                "detail": "Informe church, year, month e occurrences."
-            })
+            raise ValidationError(
+                {"detail": "Informe church, year, month e occurrences."}
+            )
 
         try:
             church_id = int(church_id)
@@ -368,9 +371,7 @@ class MonthlyOccurrenceGenerateView(APIView):
                 raise ValueError()
 
         except (ValueError, TypeError):
-            raise ValidationError({
-                "detail": "Igreja, ano ou mês inválidos."
-            })
+            raise ValidationError({"detail": "Igreja, ano ou mês inválidos."})
 
         church = get_object_or_404(
             Church,
@@ -389,13 +390,13 @@ class MonthlyOccurrenceGenerateView(APIView):
 
             if not is_church_admin:
                 raise PermissionDenied(
-                    "Você não tem permissão para gerar ocorrências "
-                    "nesta igreja."
+                    "Você não tem permissão para gerar ocorrências nesta igreja."
                 )
 
         first_day = date(year, month, 1)
 
         import calendar
+
         last_day = date(
             year,
             month,
@@ -406,91 +407,98 @@ class MonthlyOccurrenceGenerateView(APIView):
         selected_keys = set()
 
         with transaction.atomic():
-
             for item in selected_occurrences:
                 if not isinstance(item, dict):
-                    raise ValidationError({
-                        "occurrences": "Cada ocorrência deve ser um objeto."
-                    })
+                    raise ValidationError(
+                        {"occurrences": "Cada ocorrência deve ser um objeto."}
+                    )
 
                 service_id = item.get("service_id")
                 occurrence_date_value = item.get("date")
 
                 try:
                     service_id = int(service_id)
-                    occurrence_date = date.fromisoformat(
-                        occurrence_date_value
-                    )
+                    occurrence_date = date.fromisoformat(occurrence_date_value)
                 except (ValueError, TypeError):
-                    raise ValidationError({
-                        "occurrences": "Culto ou data inválidos."
-                    })
+                    raise ValidationError({"occurrences": "Culto ou data inválidos."})
 
                 if not first_day <= occurrence_date <= last_day:
-                    raise ValidationError({
-                        "occurrences": (
-                            "A data selecionada não pertence ao mês informado."
-                        )
-                    })
+                    raise ValidationError(
+                        {
+                            "occurrences": (
+                                "A data selecionada não pertence ao mês informado."
+                            )
+                        }
+                    )
 
                 key = (service_id, occurrence_date)
 
                 if key in selected_keys:
-                    raise ValidationError({
-                        "occurrences": "Existem seleções duplicadas."
-                    })
+                    raise ValidationError(
+                        {"occurrences": "Existem seleções duplicadas."}
+                    )
 
                 selected_keys.add(key)
 
-                service = Service.objects.select_for_update().filter(
-                    pk=service_id,
-                    church=church,
-                    is_active=True,
-                ).first()
+                service = (
+                    Service.objects.select_for_update()
+                    .filter(
+                        pk=service_id,
+                        church=church,
+                        is_active=True,
+                    )
+                    .first()
+                )
 
                 if service is None:
-                    raise ValidationError({
-                        "occurrences": (
-                            "Um dos cultos não existe, está inativo "
-                            "ou não pertence à igreja."
-                        )
-                    })
+                    raise ValidationError(
+                        {
+                            "occurrences": (
+                                "Um dos cultos não existe, está inativo "
+                                "ou não pertence à igreja."
+                            )
+                        }
+                    )
 
                 if service.service_type == Service.ServiceType.FIXED:
                     if (
                         service.day_of_week is None
                         or occurrence_date.weekday() != service.day_of_week
                     ):
-                        raise ValidationError({
-                            "occurrences": (
-                                f"A data selecionada não corresponde "
-                                f"ao dia cadastrado para {service.name}."
-                            )
-                        })
+                        raise ValidationError(
+                            {
+                                "occurrences": (
+                                    f"A data selecionada não corresponde "
+                                    f"ao dia cadastrado para {service.name}."
+                                )
+                            }
+                        )
 
                     day_of_week = service.day_of_week
 
                 elif service.service_type == Service.ServiceType.SPECIAL:
                     if service.date != occurrence_date:
-                        raise ValidationError({
-                            "occurrences": (
-                                f"A data selecionada não corresponde "
-                                f"à data cadastrada para {service.name}."
-                            )
-                        })
+                        raise ValidationError(
+                            {
+                                "occurrences": (
+                                    f"A data selecionada não corresponde "
+                                    f"à data cadastrada para {service.name}."
+                                )
+                            }
+                        )
 
                     day_of_week = None
 
                 else:
-                    raise ValidationError({
-                        "occurrences": "Tipo de culto inválido."
-                    })
+                    raise ValidationError({"occurrences": "Tipo de culto inválido."})
 
-                validated_selections.append({
-                    "service": service,
-                    "date": occurrence_date,
-                    "day_of_week": day_of_week,
-                })
+                validated_selections.append(
+                    {
+                        "service": service,
+                        "date": occurrence_date,
+                        "day_of_week": day_of_week,
+                    }
+                )
 
             created = []
             already_generated = []
@@ -506,11 +514,13 @@ class MonthlyOccurrenceGenerateView(APIView):
                 ).first()
 
                 if existing:
-                    already_generated.append({
-                        "occurrence_id": existing.id,
-                        "service_id": service.id,
-                        "date": occurrence_date.isoformat(),
-                    })
+                    already_generated.append(
+                        {
+                            "occurrence_id": existing.id,
+                            "service_id": service.id,
+                            "date": occurrence_date.isoformat(),
+                        }
+                    )
                     continue
 
                 occurrence = ServiceOccurrence.objects.create(
@@ -524,11 +534,9 @@ class MonthlyOccurrenceGenerateView(APIView):
                     day_of_week=selection["day_of_week"],
                 )
 
-                standard_configurations = (
-                    ServiceMinistryConfiguration.objects
-                    .filter(service=service)
-                    .prefetch_related("function_requirements")
-                )
+                standard_configurations = ServiceMinistryConfiguration.objects.filter(
+                    service=service
+                ).prefetch_related("function_requirements")
 
                 for standard_configuration in standard_configurations:
                     occurrence_ministry = OccurrenceMinistry.objects.create(
@@ -536,22 +544,24 @@ class MonthlyOccurrenceGenerateView(APIView):
                         ministry=standard_configuration.ministry,
                     )
 
-                    for requirement in (
-                        standard_configuration.function_requirements.all()
-                    ):
+                    for (
+                        requirement
+                    ) in standard_configuration.function_requirements.all():
                         OccurrenceFunctionRequirement.objects.create(
                             occurrence_ministry=occurrence_ministry,
                             function=requirement.function,
                             quantity=requirement.quantity,
                         )
 
-                created.append({
-                    "id": occurrence.id,
-                    "service_id": service.id,
-                    "name": occurrence.name,
-                    "date": occurrence.date.isoformat(),
-                    "time": occurrence.time.isoformat(),
-                })
+                created.append(
+                    {
+                        "id": occurrence.id,
+                        "service_id": service.id,
+                        "name": occurrence.name,
+                        "date": occurrence.date.isoformat(),
+                        "time": occurrence.time.isoformat(),
+                    }
+                )
 
         return Response(
             {
@@ -561,17 +571,11 @@ class MonthlyOccurrenceGenerateView(APIView):
                 "created": created,
                 "already_generated": already_generated,
             },
-            status=(
-                status.HTTP_201_CREATED
-                if created
-                else status.HTTP_200_OK
-            ),
+            status=(status.HTTP_201_CREATED if created else status.HTTP_200_OK),
         )
 
 
-class ServiceMinistryConfigurationListCreateView(
-    generics.ListCreateAPIView
-):
+class ServiceMinistryConfigurationListCreateView(generics.ListCreateAPIView):
     serializer_class = ServiceMinistryConfigurationSerializer
     permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
 
@@ -630,9 +634,7 @@ class ServiceMinistryConfigurationListCreateView(
         serializer.save()
 
 
-class ServiceFunctionRequirementListCreateView(
-    generics.ListCreateAPIView
-):
+class ServiceFunctionRequirementListCreateView(generics.ListCreateAPIView):
     serializer_class = ServiceFunctionRequirementSerializer
     permission_classes = [IsSystemMasterOrOccurrenceMinistryAdmin]
 
@@ -667,14 +669,10 @@ class ServiceFunctionRequirementListCreateView(
         ministry_id = self.request.query_params.get("ministry")
 
         if service_id:
-            queryset = queryset.filter(
-                service_ministry__service_id=service_id
-            )
+            queryset = queryset.filter(service_ministry__service_id=service_id)
 
         if ministry_id:
-            queryset = queryset.filter(
-                service_ministry__ministry_id=ministry_id
-            )
+            queryset = queryset.filter(service_ministry__ministry_id=ministry_id)
 
         return queryset
 
@@ -695,9 +693,7 @@ class ServiceFunctionRequirementListCreateView(
         serializer.save()
 
 
-class ServiceFunctionRequirementUpdateView(
-    generics.UpdateAPIView
-):
+class ServiceFunctionRequirementUpdateView(generics.UpdateAPIView):
     queryset = ServiceFunctionRequirement.objects.select_related(
         "service_ministry",
         "service_ministry__service",
@@ -736,16 +732,15 @@ class OccurrenceAssignmentListCreateView(APIView):
         requirement_id = request.query_params.get("requirement")
 
         if not requirement_id:
-            raise ValidationError({
-                "requirement": "Informe o ID da necessidade da função."
-            })
+            raise ValidationError(
+                {"requirement": "Informe o ID da necessidade da função."}
+            )
 
         requirement = self.get_requirement(requirement_id)
         self.check_scope(request.user, requirement)
 
         assignments = (
-            OccurrenceAssignment.objects
-            .filter(requirement=requirement)
+            OccurrenceAssignment.objects.filter(requirement=requirement)
             .select_related(
                 "membership",
                 "membership__user",
@@ -760,23 +755,23 @@ class OccurrenceAssignmentListCreateView(APIView):
             status=OccurrenceAssignment.Status.ACTIVE
         ).count()
 
-        return Response({
-            "requirement": requirement.id,
-            "quantity": requirement.quantity,
-            "filled_count": active_count,
-            "open_slots": max(requirement.quantity - active_count, 0),
-            "assignments": OccurrenceAssignmentSerializer(
-                assignments, many=True
-            ).data,
-        })
+        return Response(
+            {
+                "requirement": requirement.id,
+                "quantity": requirement.quantity,
+                "filled_count": active_count,
+                "open_slots": max(requirement.quantity - active_count, 0),
+                "assignments": OccurrenceAssignmentSerializer(
+                    assignments, many=True
+                ).data,
+            }
+        )
 
     def post(self, request):
         requirement_id = request.data.get("requirement")
 
         if not requirement_id:
-            raise ValidationError({
-                "requirement": "Informe a necessidade da função."
-            })
+            raise ValidationError({"requirement": "Informe a necessidade da função."})
 
         with transaction.atomic():
             # Serializa as operações que disputam vagas da mesma função.
@@ -784,12 +779,13 @@ class OccurrenceAssignmentListCreateView(APIView):
                 OccurrenceFunctionRequirement.objects.select_for_update(),
                 pk=requirement_id,
             )
+            participation = OccurrenceMinistry.objects.select_for_update().get(
+                pk=requirement.occurrence_ministry_id
+            )
 
             self.check_scope(request.user, requirement)
 
-            serializer = OccurrenceAssignmentCreateSerializer(
-                data=request.data
-            )
+            serializer = OccurrenceAssignmentCreateSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
 
             assignment = OccurrenceAssignment.objects.create(
@@ -797,7 +793,6 @@ class OccurrenceAssignmentListCreateView(APIView):
                 membership=serializer.validated_data["membership"],
                 created_by=request.user,
             )
-            participation = requirement.occurrence_ministry
 
             if (
                 participation.publication_status
@@ -818,9 +813,9 @@ class OccurrenceAssignmentCandidatesView(APIView):
         requirement_id = request.query_params.get("requirement")
 
         if not requirement_id:
-            raise ValidationError({
-                "requirement": "Informe o ID da necessidade da função."
-            })
+            raise ValidationError(
+                {"requirement": "Informe o ID da necessidade da função."}
+            )
 
         requirement = get_object_or_404(
             OccurrenceFunctionRequirement.objects.select_related(
@@ -833,12 +828,9 @@ class OccurrenceAssignmentCandidatesView(APIView):
 
         permission = IsSystemMasterOrOccurrenceMinistryAdmin()
 
-        if (
-            not request.user.is_superuser
-            and not permission.has_scope_permission(
-                request.user,
-                requirement,
-            )
+        if not request.user.is_superuser and not permission.has_scope_permission(
+            request.user,
+            requirement,
         ):
             raise PermissionDenied(
                 "Você não tem autorização para consultar os integrantes."
@@ -850,8 +842,7 @@ class OccurrenceAssignmentCandidatesView(APIView):
             return Response([])
 
         memberships = (
-            MinistryMembership.objects
-            .filter(
+            MinistryMembership.objects.filter(
                 ministry=ministry,
                 is_active=True,
                 user__is_active=True,
@@ -872,11 +863,13 @@ class OccurrenceAssignmentCandidatesView(APIView):
             user = membership.user
             full_name = f"{user.first_name} {user.last_name}".strip()
 
-            results.append({
-                "membership": membership.id,
-                "name": full_name or user.email,
-                "email": user.email,
-            })
+            results.append(
+                {
+                    "membership": membership.id,
+                    "name": full_name or user.email,
+                    "email": user.email,
+                }
+            )
 
         return Response(results)
 
@@ -896,6 +889,9 @@ class OccurrenceAssignmentReplaceView(APIView):
                 OccurrenceFunctionRequirement.objects.select_for_update(),
                 pk=current.requirement_id,
             )
+            participation = OccurrenceMinistry.objects.select_for_update().get(
+                pk=requirement.occurrence_ministry_id
+            )
 
             assignment = get_object_or_404(
                 OccurrenceAssignment.objects.select_for_update().select_related(
@@ -908,29 +904,22 @@ class OccurrenceAssignmentReplaceView(APIView):
 
             permission = IsSystemMasterOrOccurrenceMinistryAdmin()
 
-            if (
-                not request.user.is_superuser
-                and not permission.has_scope_permission(
-                    request.user, assignment
-                )
+            if not request.user.is_superuser and not permission.has_scope_permission(
+                request.user, assignment
             ):
                 raise PermissionDenied(
                     "Você não tem autorização para alterar esta escala."
                 )
 
             if assignment.status != OccurrenceAssignment.Status.ACTIVE:
-                raise ValidationError({
-                    "detail": (
-                        "Somente atribuições ativas podem ser substituídas."
-                    )
-                })
+                raise ValidationError(
+                    {"detail": ("Somente atribuições ativas podem ser substituídas.")}
+                )
 
             assignment.status = OccurrenceAssignment.Status.REPLACED
             assignment.closed_by = request.user
             assignment.closed_at = timezone.now()
-            assignment.save(update_fields=[
-                "status", "closed_by", "closed_at"
-            ])
+            assignment.save(update_fields=["status", "closed_by", "closed_at"])
 
             serializer = OccurrenceAssignmentCreateSerializer(
                 data={
@@ -945,7 +934,6 @@ class OccurrenceAssignmentReplaceView(APIView):
                 membership=serializer.validated_data["membership"],
                 created_by=request.user,
             )
-            participation = requirement.occurrence_ministry
 
             if (
                 participation.publication_status
@@ -956,12 +944,12 @@ class OccurrenceAssignmentReplaceView(APIView):
             assignment.replaced_by = replacement
             assignment.save(update_fields=["replaced_by"])
 
-        return Response({
-            "replaced": OccurrenceAssignmentSerializer(assignment).data,
-            "replacement": OccurrenceAssignmentSerializer(
-                replacement
-            ).data,
-        })
+        return Response(
+            {
+                "replaced": OccurrenceAssignmentSerializer(assignment).data,
+                "replacement": OccurrenceAssignmentSerializer(replacement).data,
+            }
+        )
 
 
 class OccurrenceAssignmentCancelView(APIView):
@@ -990,29 +978,22 @@ class OccurrenceAssignmentCancelView(APIView):
 
             permission = IsSystemMasterOrOccurrenceMinistryAdmin()
 
-            if (
-                not request.user.is_superuser
-                and not permission.has_scope_permission(
-                    request.user, assignment
-                )
+            if not request.user.is_superuser and not permission.has_scope_permission(
+                request.user, assignment
             ):
                 raise PermissionDenied(
                     "Você não tem autorização para alterar esta escala."
                 )
 
             if assignment.status != OccurrenceAssignment.Status.ACTIVE:
-                raise ValidationError({
-                    "detail": (
-                        "Somente atribuições ativas podem ser canceladas."
-                    )
-                })
+                raise ValidationError(
+                    {"detail": ("Somente atribuições ativas podem ser canceladas.")}
+                )
 
             assignment.status = OccurrenceAssignment.Status.CANCELLED
             assignment.closed_by = request.user
             assignment.closed_at = timezone.now()
-            assignment.save(update_fields=[
-                "status", "closed_by", "closed_at"
-            ])
+            assignment.save(update_fields=["status", "closed_by", "closed_at"])
 
         return Response(OccurrenceAssignmentSerializer(assignment).data)
 
@@ -1023,9 +1004,7 @@ class OccurrenceMinistryPublishView(APIView):
     def post(self, request, pk):
         with transaction.atomic():
             participation = get_object_or_404(
-                OccurrenceMinistry.objects
-                .select_for_update()
-                .select_related(
+                OccurrenceMinistry.objects.select_for_update().select_related(
                     "occurrence",
                     "occurrence__church",
                     "ministry",
@@ -1036,16 +1015,12 @@ class OccurrenceMinistryPublishView(APIView):
 
             permission = IsSystemMasterOrOccurrenceMinistryAdmin()
 
-            if (
-                not request.user.is_superuser
-                and not permission.has_scope_permission(
-                    request.user,
-                    participation,
-                )
+            if not request.user.is_superuser and not permission.has_scope_permission(
+                request.user,
+                participation,
             ):
                 raise PermissionDenied(
-                    "Você não tem autorização para publicar "
-                    "a escala deste ministério."
+                    "Você não tem autorização para publicar a escala deste ministério."
                 )
 
             if (
@@ -1070,12 +1045,14 @@ class OccurrenceMinistryPublishView(APIView):
             # tenham suas notificações, sem duplicá-las.
             notify_active_assignments(participation)
 
-        return Response({
-            "id": participation.id,
-            "publication_status": participation.publication_status,
-            "published_at": participation.published_at,
-            "published_by": participation.published_by_id,
-        })
+        return Response(
+            {
+                "id": participation.id,
+                "publication_status": participation.publication_status,
+                "published_at": participation.published_at,
+                "published_by": participation.published_by_id,
+            }
+        )
 
 
 class PublishedOccurrenceScheduleView(APIView):
@@ -1083,6 +1060,7 @@ class PublishedOccurrenceScheduleView(APIView):
     Exibe somente os ministérios publicados de uma ocorrência
     para integrantes ativos da igreja.
     """
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, occurrence_id):
@@ -1099,16 +1077,12 @@ class PublishedOccurrenceScheduleView(APIView):
         ).exists()
 
         if not request.user.is_superuser and not is_member:
-            raise PermissionDenied(
-                "Você não tem acesso à escala desta igreja."
-            )
+            raise PermissionDenied("Você não tem acesso à escala desta igreja.")
 
         participations = (
             OccurrenceMinistry.objects.filter(
                 occurrence=occurrence,
-                publication_status=(
-                    OccurrenceMinistry.PublicationStatus.PUBLISHED
-                ),
+                publication_status=(OccurrenceMinistry.PublicationStatus.PUBLISHED),
             )
             .select_related("ministry")
             .prefetch_related(
@@ -1139,58 +1113,62 @@ class PublishedOccurrenceScheduleView(APIView):
 
                 for assignment in active_assignments:
                     user = assignment.membership.user
-                    full_name = (
-                        f"{user.first_name} {user.last_name}"
-                    ).strip()
+                    full_name = (f"{user.first_name} {user.last_name}").strip()
 
-                    assignments_data.append({
-                        "assignment_id": assignment.id,
-                        "member_name": full_name or user.email,
-                        "is_me": (
-                            assignment.membership.user_id == request.user.id
+                    assignments_data.append(
+                        {
+                            "assignment_id": assignment.id,
+                            "member_name": full_name or user.email,
+                            "is_me": (assignment.membership.user_id == request.user.id),
+                            "confirmation_status": (
+                                assignment.confirmation_status
+                                if assignment.membership.user_id == request.user.id
+                                else None
+                            ),
+                        }
+                    )
+
+                requirements_data.append(
+                    {
+                        "requirement_id": requirement.id,
+                        "function_id": requirement.function_id,
+                        "function_name": requirement.function.name,
+                        "quantity": requirement.quantity,
+                        "filled_count": len(active_assignments),
+                        "open_slots": max(
+                            requirement.quantity - len(active_assignments),
+                            0,
                         ),
-                        "confirmation_status": (
-                            assignment.confirmation_status
-                            if assignment.membership.user_id == request.user.id
-                            else None
-                        ),
-                    })
+                        "assignments": assignments_data,
+                    }
+                )
 
-                requirements_data.append({
-                    "requirement_id": requirement.id,
-                    "function_id": requirement.function_id,
-                    "function_name": requirement.function.name,
-                    "quantity": requirement.quantity,
-                    "filled_count": len(active_assignments),
-                    "open_slots": max(
-                        requirement.quantity - len(active_assignments),
-                        0,
-                    ),
-                    "assignments": assignments_data,
-                })
+            ministries_data.append(
+                {
+                    "participation_id": participation.id,
+                    "ministry_id": participation.ministry_id,
+                    "ministry_name": participation.ministry.name,
+                    "published_at": participation.published_at,
+                    "total_required": total_required,
+                    "total_filled": total_filled,
+                    "open_slots": max(total_required - total_filled, 0),
+                    "requirements": requirements_data,
+                }
+            )
 
-            ministries_data.append({
-                "participation_id": participation.id,
-                "ministry_id": participation.ministry_id,
-                "ministry_name": participation.ministry.name,
-                "published_at": participation.published_at,
-                "total_required": total_required,
-                "total_filled": total_filled,
-                "open_slots": max(total_required - total_filled, 0),
-                "requirements": requirements_data,
-            })
-
-        return Response({
-            "occurrence": {
-                "id": occurrence.id,
-                "name": occurrence.name,
-                "date": occurrence.date,
-                "time": occurrence.time,
-                "description": occurrence.description,
-                "church_name": occurrence.church.name,
-            },
-            "ministries": ministries_data,
-        })
+        return Response(
+            {
+                "occurrence": {
+                    "id": occurrence.id,
+                    "name": occurrence.name,
+                    "date": occurrence.date,
+                    "time": occurrence.time,
+                    "description": occurrence.description,
+                    "church_name": occurrence.church.name,
+                },
+                "ministries": ministries_data,
+            }
+        )
 
 
 class OccurrenceAssignmentConfirmationView(APIView):
@@ -1205,17 +1183,13 @@ class OccurrenceAssignmentConfirmationView(APIView):
         ]
 
         if confirmation not in allowed_statuses:
-            raise ValidationError({
-                "confirmation_status": (
-                    "Informe confirmed ou declined."
-                )
-            })
+            raise ValidationError(
+                {"confirmation_status": ("Informe confirmed ou declined.")}
+            )
 
         with transaction.atomic():
             assignment = get_object_or_404(
-                OccurrenceAssignment.objects
-                .select_for_update()
-                .select_related(
+                OccurrenceAssignment.objects.select_for_update().select_related(
                     "membership",
                     "requirement__occurrence_ministry",
                     "requirement__occurrence_ministry__occurrence",
@@ -1229,46 +1203,42 @@ class OccurrenceAssignmentConfirmationView(APIView):
                 )
 
             if assignment.status != OccurrenceAssignment.Status.ACTIVE:
-                raise ValidationError({
-                    "detail": (
-                        "Esta atribuição não está mais ativa."
-                    )
-                })
+                raise ValidationError(
+                    {"detail": ("Esta atribuição não está mais ativa.")}
+                )
 
-            participation = (
-                assignment.requirement.occurrence_ministry
-            )
+            participation = assignment.requirement.occurrence_ministry
 
             if (
                 participation.publication_status
                 != OccurrenceMinistry.PublicationStatus.PUBLISHED
             ):
-                raise ValidationError({
-                    "detail": "Esta escala ainda não foi publicada."
-                })
+                raise ValidationError(
+                    {"detail": "Esta escala ainda não foi publicada."}
+                )
 
             if (
                 assignment.confirmation_status
                 != OccurrenceAssignment.ConfirmationStatus.PENDING
             ):
-                raise ValidationError({
-                    "detail": (
-                        "Você já respondeu a esta solicitação."
-                    )
-                })
+                raise ValidationError(
+                    {"detail": ("Você já respondeu a esta solicitação.")}
+                )
 
             assignment.confirmation_status = confirmation
             assignment.confirmation_responded_at = timezone.now()
 
-            assignment.save(update_fields=[
-                "confirmation_status",
-                "confirmation_responded_at",
-            ])
+            assignment.save(
+                update_fields=[
+                    "confirmation_status",
+                    "confirmation_responded_at",
+                ]
+            )
 
-        return Response({
-            "assignment": assignment.id,
-            "confirmation_status": assignment.confirmation_status,
-            "confirmation_responded_at": (
-                assignment.confirmation_responded_at
-            ),
-        })
+        return Response(
+            {
+                "assignment": assignment.id,
+                "confirmation_status": assignment.confirmation_status,
+                "confirmation_responded_at": (assignment.confirmation_responded_at),
+            }
+        )

@@ -19,10 +19,7 @@ interface Props {
   occurrenceId: number;
 }
 
-const formatDate = (date: string) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR");
 
-const formatTime = (time: string) => time.slice(0, 5);
 
 export const PublishedOccurrenceSchedule = ({
   occurrenceId,

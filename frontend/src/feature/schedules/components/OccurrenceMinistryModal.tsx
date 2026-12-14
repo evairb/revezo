@@ -144,10 +144,9 @@ export const OccurrenceMinistryModal = ({
                     <RequirementCard
                       key={requirement.id}
                       requirement={requirement}
-                      functionName={
-                        func?.name ?? "Função não encontrada"
-                      }
+                      functionName={func?.name ?? "Função não encontrada"}
                       functionIsActive={func?.is_active ?? false}
+                      publicationStatus={publicationStatus}
                       onAssignmentsUpdated={onAssignmentsUpdated}
                     />
                   );
@@ -176,6 +175,7 @@ interface RequirementCardProps {
   requirement: OccurrenceFunctionRequirement;
   functionName: string;
   functionIsActive: boolean;
+  publicationStatus: "draft" | "published";
   onAssignmentsUpdated: () => void | Promise<void>;
 }
 
@@ -183,6 +183,7 @@ const RequirementCard = ({
   requirement,
   functionName,
   functionIsActive,
+  publicationStatus,
   onAssignmentsUpdated,
 }: RequirementCardProps) => {
   return (
