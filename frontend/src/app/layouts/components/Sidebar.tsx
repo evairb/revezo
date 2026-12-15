@@ -1,9 +1,9 @@
-
 import {
   LayoutDashboard,
   Church,
   Users,
   CalendarDays,
+  CalendarClock,
   ClipboardList,
   Settings,
   ChevronLeft,
@@ -65,15 +65,20 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
       path: "/escalas",
       visible: Boolean(activeChurch),
     },
+    {
+      label: "Minha disponibilidade",
+      icon: CalendarClock,
+      path: "/disponibilidade",
+      visible: true,
+    },
   ];
 
   const visibleMenuItems = menuItems.filter((item) => item.visible);
 
   return (
     <aside
-      className={`relative flex h-screen flex-col border-r border-border bg-sidebar transition-all duration-300 ${
-        collapsed ? "w-20" : "w-64"
-      }`}
+      className={`relative flex h-screen flex-col border-r border-border bg-sidebar transition-all duration-300 ${collapsed ? "w-20" : "w-64"
+        }`}
     >
       <div className="flex h-20 items-center justify-between border-b border-border px-5">
         {!collapsed && (
@@ -92,9 +97,8 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
         >
           <ChevronLeft
             size={20}
-            className={`transition-transform ${
-              collapsed ? "rotate-180" : ""
-            }`}
+            className={`transition-transform ${collapsed ? "rotate-180" : ""
+              }`}
           />
         </button>
       </div>
@@ -116,10 +120,9 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
               end={item.path === "/"}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
-                `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
-                  isActive
-                    ? "bg-primary text-white"
-                    : "text-muted hover:bg-surface hover:text-foreground"
+                `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${isActive
+                  ? "bg-primary text-white"
+                  : "text-muted hover:bg-surface hover:text-foreground"
                 }`
               }
             >
@@ -143,10 +146,9 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
                 to={`/ministerios/${ministry.id}/membros`}
                 title={collapsed ? ministry.name : undefined}
                 className={({ isActive }) =>
-                  `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
-                    isActive
-                      ? "bg-primary text-white"
-                      : "text-muted hover:bg-surface hover:text-foreground"
+                  `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${isActive
+                    ? "bg-primary text-white"
+                    : "text-muted hover:bg-surface hover:text-foreground"
                   }`
                 }
               >

@@ -20,6 +20,8 @@ import { ChurchMemberDetailsPage } from "../../feature/churches/members/page/Chu
 import { MinistryMembersPage } from "../../feature/ministries/pages/MinistryMembersPage";
 import { MinistryFunctionsPage } from "../../feature/ministries/pages/MinistryFunctionsPage";
 
+import { MyAvailabilityPage } from "../../feature/availability/pages/MyAvailabilityPage";
+
 export const router = createBrowserRouter([
   // Rotas públicas
   {
@@ -68,6 +70,7 @@ export const router = createBrowserRouter([
             path: "escalas/:occurrenceId",
             element: <OccurrenceDetailsPage />,
           },
+          { path: "disponibilidade", element: <MyAvailabilityPage /> },
         ],
       },
     ],
