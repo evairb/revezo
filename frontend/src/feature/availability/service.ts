@@ -1,4 +1,8 @@
-import { api } from "../../shared/services/api/api";
+
+import {
+  api,
+  type PaginatedResponse,
+} from "../../shared/services/api/api";
 
 import type {
   Unavailability,
@@ -7,8 +11,22 @@ import type {
 } from "./types";
 
 export const getMyUnavailabilities = async (): Promise<Unavailability[]> => {
-  const response = await api.get<Unavailability[]>("/availability/");
-  return response.data;
+  const items: Unavailability[] = [];
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const response = await api.get<PaginatedResponse<Unavailability>>(
+      "/availability/",
+      { params: { page } },
+    );
+
+    items.push(...response.data.results);
+    hasNextPage = Boolean(response.data.next);
+    page += 1;
+  }
+
+  return items;
 };
 
 export const createUnavailability = async (
@@ -39,16 +57,26 @@ export const getMinistryUnavailabilities = async (
   dateFrom?: string,
   dateTo?: string,
 ): Promise<MinistryUnavailability[]> => {
-  const response = await api.get<MinistryUnavailability[]>(
-    "/availability/",
-    {
+  const items: MinistryUnavailability[] = [];
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const response = await api.get<
+      PaginatedResponse<MinistryUnavailability>
+    >("/availability/", {
       params: {
         ministry: ministryId,
         ...(dateFrom && { date_from: dateFrom }),
         ...(dateTo && { date_to: dateTo }),
+        page,
       },
-    },
-  );
+    });
 
-  return response.data;
+    items.push(...response.data.results);
+    hasNextPage = Boolean(response.data.next);
+    page += 1;
+  }
+
+  return items;
 };

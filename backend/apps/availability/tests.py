@@ -130,7 +130,7 @@ class UnavailabilityAPITests(TestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_user_cannot_edit_another_users_record(self):
         item = Unavailability.objects.create(
@@ -179,7 +179,7 @@ class UnavailabilityAPITests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_unrelated_user_cannot_consult_ministry_availability(self):
         other_church = Church.objects.create(name="Outra igreja")

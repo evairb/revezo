@@ -22,6 +22,8 @@ import { MinistryFunctionsPage } from "../../feature/ministries/pages/MinistryFu
 
 import { MyAvailabilityPage } from "../../feature/availability/pages/MyAvailabilityPage";
 
+import { TeamAvailabilityPage } from "../../feature/availability/pages/TeamAvailabilityPage";
+
 export const router = createBrowserRouter([
   // Rotas públicas
   {
@@ -71,6 +73,11 @@ export const router = createBrowserRouter([
             element: <OccurrenceDetailsPage />,
           },
           { path: "disponibilidade", element: <MyAvailabilityPage /> },
+
+          {
+            path: "disponibilidade/equipe",
+            element: <TeamAvailabilityPage />,
+          },
         ],
       },
     ],

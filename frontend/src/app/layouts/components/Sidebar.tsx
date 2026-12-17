@@ -71,6 +71,12 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
       path: "/disponibilidade",
       visible: true,
     },
+    {
+      label: "Disponibilidade da equipe",
+      icon: CalendarClock,
+      path: "/disponibilidade/equipe",
+      visible: isMaster || isChurchAdmin || hasMinistryAdminAccess,
+    },
   ];
 
   const visibleMenuItems = menuItems.filter((item) => item.visible);
