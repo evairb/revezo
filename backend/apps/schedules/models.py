@@ -43,6 +43,12 @@ class ServiceOccurrence(models.Model):
         verbose_name="Horário",
     )
 
+    duration_minutes = models.PositiveIntegerField(
+        default=120,
+        validators=[MinValueValidator(1)],
+        verbose_name="Duração prevista em minutos",
+    )
+
     day_of_week = models.IntegerField(
         null=True,
         blank=True,
@@ -57,6 +63,12 @@ class ServiceOccurrence(models.Model):
         ordering = ["date", "time", "name"]
         verbose_name = "Ocorrência de culto"
         verbose_name_plural = "Ocorrências de cultos"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(duration_minutes__gte=1),
+                name="occurrence_duration_gte_1",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.name} - {self.date}"
@@ -372,9 +384,7 @@ class OccurrenceAssignment(models.Model):
         super().clean()
 
         if self.requirement_id and self.membership_id:
-            ministry_id = (
-                self.requirement.occurrence_ministry.ministry_id
-            )
+            ministry_id = self.requirement.occurrence_ministry.ministry_id
 
             if self.membership.ministry_id != ministry_id:
                 raise ValidationError(
@@ -382,7 +392,4 @@ class OccurrenceAssignment(models.Model):
                 )
 
     def __str__(self):
-        return (
-            f"{self.membership.user.email} - "
-            f"{self.requirement.function.name}"
-        )
+        return f"{self.membership.user.email} - {self.requirement.function.name}"

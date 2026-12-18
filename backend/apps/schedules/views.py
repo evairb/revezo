@@ -44,6 +44,7 @@ from .serializers import (
 )
 from .permissions import IsSystemMasterOrOccurrenceMinistryAdmin
 from django.utils import timezone
+from .eligibility import get_member_ineligibility_reason
 
 
 class ServiceOccurrenceListView(generics.ListAPIView):
@@ -841,6 +842,8 @@ class OccurrenceAssignmentCandidatesView(APIView):
         if not function.is_active:
             return Response([])
 
+        occurrence = requirement.occurrence_ministry.occurrence
+
         memberships = (
             MinistryMembership.objects.filter(
                 ministry=ministry,
@@ -860,6 +863,13 @@ class OccurrenceAssignmentCandidatesView(APIView):
         results = []
 
         for membership in memberships:
+            ineligibility_reason = get_member_ineligibility_reason(
+                membership,
+                occurrence,
+            )
+
+            if ineligibility_reason:
+                continue
             user = membership.user
             full_name = f"{user.first_name} {user.last_name}".strip()
 

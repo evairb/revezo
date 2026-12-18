@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .eligibility import get_member_ineligibility_reason
 
 from .models import (
     ServiceOccurrence,
@@ -23,6 +24,7 @@ class ServiceOccurrenceSerializer(serializers.ModelSerializer):
             "description",
             "date",
             "time",
+            "duration_minutes",
             "day_of_week",
             "created_at",
         ]
@@ -363,6 +365,20 @@ class OccurrenceAssignmentCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {"membership": ("Este integrante já está atribuído a esta função.")}
             )
+
+        occurrence = (
+            requirement.occurrence_ministry.occurrence
+        )
+
+        ineligibility_reason = get_member_ineligibility_reason(
+            membership,
+            occurrence,
+        )
+
+        if ineligibility_reason:
+            raise serializers.ValidationError({
+                "membership": ineligibility_reason,
+            })
 
         active_count = OccurrenceAssignment.objects.filter(
             requirement=requirement,
